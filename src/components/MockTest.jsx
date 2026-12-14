@@ -1,0 +1,681 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Award, Check, Clock, Copy, Play, RotateCcw, Trophy, Flag, Download, Upload, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { GRAMMAR_QUESTIONS } from '../data/grammar';
+import { VOCABULARY_ITEMS } from '../data/vocabulary';
+import { READING_PASSAGES } from '../data/reading';
+import { shuffleArray } from '../utils/random';
+import { MOCK_VOCAB_CONTEXTS, MOCK_VOCAB_DISTRACTORS } from '../data/mockVocabularyContexts';
+
+const GENERIC_VOCAB_CONTEXT = /in unit\s+\d+|key term related to|understanding what is|people often .+ as part of|people choose to .+ when dealing with|these .+ are especially relevant|many people choose to|before making big changes|many students .+ topics related to/i;
+
+function buildEnglishVocabCloze(item, allVocab) {
+  const escaped = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+  if (!regex.test(item.example)) return null;
+
+  const blanked = item.example.replace(regex, '________');
+  const matches = (v) => v.id !== item.id && v.word !== item.word;
+  const sameUnitAndPos = allVocab.filter((v) => matches(v) && v.unit === item.unit && v.pos === item.pos);
+  const sameUnit = allVocab.filter((v) => matches(v) && v.unit === item.unit);
+  const samePos = allVocab.filter((v) => matches(v) && v.pos === item.pos);
+  const categoryPool = allVocab.filter((v) => matches(v) && (v.category || 'vocab') === (item.category || 'vocab'));
+  const fallbackPool = allVocab.filter(matches);
+  const source = sameUnitAndPos.length >= 3 ? sameUnitAndPos : samePos.length >= 3 ? samePos : sameUnit.length >= 3 ? sameUnit : categoryPool.length >= 3 ? categoryPool : fallbackPool;
+  const handPickedDistractors = MOCK_VOCAB_DISTRACTORS[item.word.toLowerCase()];
+  const distractors = handPickedDistractors || shuffleArray(source).slice(0, 3).map((d) => d.word);
+  const options = shuffleArray([item.word, ...distractors]);
+
+  return {
+    id: `mv-${item.id}`,
+    part: 'Part 1: Vocabulary in Context',
+    badge: `Unit ${item.unit}`,
+    question: `Choose the best word or phrase to complete the sentence:\n"${blanked}"`,
+    options,
+    correctIndex: options.indexOf(item.word),
+    explanation: `Correct word: "${item.word}" (${item.pos}) — ${item.meaningVi}.`
+  };
+}
+
+function shuffleQuestionOptions(question) {
+  if (question.type === 'error' || !Array.isArray(question.options) || question.options.length < 2) return question;
+  const shuffled = shuffleArray(question.options.map((text, index) => ({ text, correct: index === question.correctIndex })));
+  return { ...question, options: shuffled.map((item) => item.text), correctIndex: shuffled.findIndex((item) => item.correct) };
+}
+
+function chooseReadingPassages(passages, count, minQuestions, maxQuestions) {
+  const candidates = [];
+  const randomized = shuffleArray(passages);
+  const visit = (startIndex, chosen) => {
+    if (chosen.length === count) {
+      const questionCount = chosen.reduce((sum, passage) => sum + passage.questions.length, 0);
+      if (questionCount >= minQuestions && questionCount <= maxQuestions) candidates.push(chosen);
+      return;
+    }
+    for (let i = startIndex; i <= randomized.length - (count - chosen.length); i += 1) {
+      visit(i + 1, [...chosen, randomized[i]]);
+    }
+  };
+  visit(0, []);
+  return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : randomized.slice(0, count);
+}
+
+function buildExamSet(vocabList = VOCABULARY_ITEMS, preset = 'standard', customQuestions = []) {
+  const config =
+    preset === 'marathon'
+      ? { vocabCount: 15, grammarCount: 20, readingCount: 3, minutes: 45 }
+      : { vocabCount: 12, grammarCount: 15, readingCount: 2, minutes: 35 };
+
+  // Build 100% English Vocabulary-in-Context questions
+  const contextualVocab = vocabList.map((item) => ({
+    ...item,
+    example: MOCK_VOCAB_CONTEXTS[item.word.toLowerCase()] || item.example
+  }));
+  const generatedVocab = shuffleArray(contextualVocab)
+    .map((item) => buildEnglishVocabCloze(item, vocabList))
+    .filter((question) => question && !GENERIC_VOCAB_CONTEXT.test(question.question))
+  const customVocab = customQuestions.filter((q) => q.category === 'vocabulary').map((q) => ({
+    ...q, part: 'Part 1: Vocabulary in Context', badge: `Unit ${q.unit}`, type: 'mcq'
+  }));
+  const eligibleVocab = shuffleArray([...generatedVocab, ...customVocab]).slice(0, config.vocabCount).map(shuffleQuestionOptions);
+
+  const grammarQuestions = shuffleArray([...GRAMMAR_QUESTIONS, ...customQuestions.filter((q) => q.category === 'grammar')])
+    .slice(0, config.grammarCount)
+    .map((q) => shuffleQuestionOptions({
+      ...q,
+      part: 'Part 2: Grammar & Error Identification',
+      badge: `Unit ${q.unit} • ${q.type === 'error' ? 'Error ID' : 'Grammar'}`
+    }));
+
+  const selectedPassages = preset === 'marathon'
+    ? chooseReadingPassages(READING_PASSAGES, config.readingCount, 10, 11)
+    : chooseReadingPassages(READING_PASSAGES, config.readingCount, 7, 8);
+  const readingQuestions = selectedPassages.flatMap((passage, pIdx) =>
+    passage.questions.map((q) => shuffleQuestionOptions({
+      ...q,
+      part: `Part 3: Reading Comprehension — Passage ${pIdx + 1}`,
+      badge: `Passage ${pIdx + 1}`,
+      passageId: passage.id
+    }))
+  );
+
+  return {
+    preset,
+    minutes: config.minutes,
+    vocabQuestions: eligibleVocab,
+    grammarQuestions,
+    passages: selectedPassages,
+    readingQuestions,
+    allQuestions: [...eligibleVocab, ...grammarQuestions, ...readingQuestions]
+  };
+}
+
+const ACTIVE_EXAM_KEY = 'connectivity3_mock_active_v1';
+const QUESTION_BANK_KEY = 'connectivity3_mock_custom_questions_v1';
+
+function getErrorSentenceParts(question) {
+  const sentence = question.question.match(/"([^"]+)"/)?.[1];
+  if (!sentence) return null;
+  const parts = [];
+  let cursor = 0;
+  for (let index = 0; index < question.options.length; index += 1) {
+    const option = question.options[index];
+    const start = sentence.indexOf(option, cursor);
+    if (start < 0) return null;
+    if (start > cursor) parts.push({ text: sentence.slice(cursor, start) });
+    parts.push({ text: option, index });
+    cursor = start + option.length;
+  }
+  if (cursor < sentence.length) parts.push({ text: sentence.slice(cursor) });
+  return parts;
+}
+
+export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSaveMockResult }) {
+  const [preset, setPreset] = useState('standard');
+  const [started, setStarted] = useState(false);
+  const [exam, setExam] = useState(() => buildExamSet(allVocab, 'standard'));
+  const [answers, setAnswers] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(35 * 60);
+  const [deadline, setDeadline] = useState(0);
+  const [copiedResult, setCopiedResult] = useState(false);
+  const [showViNotes, setShowViNotes] = useState(false);
+  const [markedForReview, setMarkedForReview] = useState({});
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
+  const [showQuestionBank, setShowQuestionBank] = useState(false);
+  const [customQuestions, setCustomQuestions] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(QUESTION_BANK_KEY) || '[]'); } catch { return []; }
+  });
+  const [questionDraft, setQuestionDraft] = useState({ unit: '1', question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
+  const [bankMessage, setBankMessage] = useState('');
+
+  useEffect(() => {
+    if (!started || submitted) return;
+    const remaining = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : secondsLeft;
+    if (remaining <= 0) {
+      setSecondsLeft(0);
+      handleFinish(true);
+      return;
+    }
+    const id = setTimeout(() => setSecondsLeft(deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : (s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [started, submitted, secondsLeft, deadline]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(QUESTION_BANK_KEY, JSON.stringify(customQuestions));
+    } catch { /* local storage can be unavailable or full */ }
+  }, [customQuestions]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ACTIVE_EXAM_KEY) || 'null');
+      if (saved?.started && saved?.exam?.allQuestions?.length && saved?.secondsLeft > 0) {
+        setPreset(saved.preset || 'standard');
+        setExam(saved.exam);
+        setAnswers(saved.answers || {});
+        setMarkedForReview(saved.markedForReview || {});
+        const restoredDeadline = saved.deadline || (Date.now() + saved.secondsLeft * 1000);
+        setDeadline(restoredDeadline);
+        setSecondsLeft(Math.max(0, Math.ceil((restoredDeadline - Date.now()) / 1000)));
+        setStarted(true);
+      }
+    } catch { /* ignore malformed saved attempt */ }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (started && !submitted) {
+        localStorage.setItem(ACTIVE_EXAM_KEY, JSON.stringify({ started, preset, exam, answers, markedForReview, secondsLeft, deadline }));
+      } else if (submitted) {
+        localStorage.removeItem(ACTIVE_EXAM_KEY);
+      }
+    } catch { /* the exam remains usable when storage is unavailable */ }
+  }, [started, submitted, preset, exam, answers, markedForReview, secondsLeft, deadline]);
+
+  const totalQuestions = exam.allQuestions.length;
+  const answeredCount = exam.allQuestions.filter((q) => answers[q.id] !== undefined).length;
+
+  const goToQuestion = (index) => {
+    const bounded = Math.max(0, Math.min(totalQuestions - 1, index));
+    setActiveQuestionIndex(bounded);
+    document.getElementById(`mock-question-${exam.allQuestions[bounded]?.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const score = useMemo(() => {
+    return exam.allQuestions.reduce(
+      (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
+      0
+    );
+  }, [exam, answers]);
+
+  const handleStart = (chosenPreset = preset) => {
+    const nextExam = buildExamSet(allVocab, chosenPreset, customQuestions);
+    setPreset(chosenPreset);
+    setExam(nextExam);
+    setAnswers({});
+    setSubmitted(false);
+    setShowViNotes(false);
+    setMarkedForReview({});
+    setSecondsLeft(nextExam.minutes * 60);
+    setDeadline(Date.now() + nextExam.minutes * 60 * 1000);
+    setStarted(true);
+  };
+
+  const handleFinish = (timedOut = false) => {
+    if (submitted) return;
+    if (!timedOut && !window.confirm('Submit your exam now? You cannot change your answers after submission.')) return;
+    const elapsedSeconds = Math.max(0, exam.minutes * 60 - secondsLeft);
+    setSubmitted(true);
+    setShowViNotes(true);
+    onSaveMockResult({
+      id: Date.now(),
+      name: progress.studentName,
+      score,
+      total: totalQuestions,
+      preset,
+      durationSec: elapsedSeconds,
+      unanswered: totalQuestions - answeredCount,
+      date: new Date().toLocaleString('vi-VN')
+    });
+  };
+
+  const saveQuestionDraft = () => {
+    const options = questionDraft.options.map((value) => value.trim());
+    if (!questionDraft.question.trim() || options.some((value) => !value)) {
+      setBankMessage('Add a question and all four answer choices before saving.');
+      return;
+    }
+    const next = {
+      ...questionDraft,
+      id: questionDraft.id || `custom-${Date.now()}`,
+      unit: Number(questionDraft.unit),
+      category: questionDraft.category || 'grammar',
+      question: questionDraft.question.trim(),
+      options,
+      correctIndex: Number(questionDraft.correctIndex),
+      explanation: questionDraft.explanation.trim(),
+      source: 'Supplemental practice'
+    };
+    setCustomQuestions((prev) => questionDraft.id ? prev.map((q) => q.id === questionDraft.id ? next : q) : [...prev, next]);
+    setQuestionDraft({ unit: '1', category: 'grammar', question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
+    setBankMessage('Question saved on this device.');
+  };
+
+  const importQuestionBank = async (file) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const rows = Array.isArray(parsed) ? parsed : parsed.questions;
+      if (!Array.isArray(rows)) throw new Error('Expected a JSON array or an object with a questions array.');
+      const valid = rows.filter((q) => q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length === 4 && Number.isInteger(Number(q.correctIndex)) && Number(q.correctIndex) >= 0 && Number(q.correctIndex) < 4)
+        .map((q, i) => ({ ...q, id: q.id || `import-${Date.now()}-${i}`, category: q.category === 'vocabulary' ? 'vocabulary' : 'grammar', unit: Number(q.unit) || 1, source: q.source || 'Supplemental practice' }));
+      setCustomQuestions((prev) => {
+        const usedIds = new Set(prev.map((q) => q.id));
+        const unique = valid.map((q, index) => {
+          let id = q.id;
+          if (usedIds.has(id)) id = `import-${Date.now()}-${index}`;
+          usedIds.add(id);
+          return { ...q, id };
+        });
+        return [...prev, ...unique];
+      });
+      setBankMessage(`Imported ${valid.length} valid question(s).`);
+    } catch (error) {
+      setBankMessage(`Import failed: ${error.message}`);
+    }
+  };
+
+  const exportQuestionBank = () => {
+    const blob = new Blob([JSON.stringify({ title: 'Connectivity Level 3 Supplemental Practice', questions: customQuestions }, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'connectivity-3-question-bank.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
+  const copyShareScore = async () => {
+    const pct = Math.round((score / totalQuestions) * 100);
+    const text = `[Connectivity 3 Final Mock] ${progress.studentName}: ${score}/${totalQuestions} (${pct}%)`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedResult(true);
+      setTimeout(() => setCopiedResult(false), 2000);
+    } catch {
+      window.prompt('Copy your score to share:', text);
+    }
+  };
+
+  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const secs = String(secondsLeft % 60).padStart(2, '0');
+
+  if (!started) {
+    return (
+      <div className="grid-2">
+        <div className="card">
+          <span className="pill pill-primary" style={{ marginBottom: '0.6rem' }}>
+            100% English Exam Simulation
+          </span>
+          <h2>Final Mock Test — Connectivity Level 3</h2>
+          <p className="muted" style={{ fontSize: '0.9rem' }}>
+            Đề thi thử hoàn toàn bằng <strong>tiếng Anh 100%</strong> (từ đề bài, câu hỏi ngữ pháp đến bài đọc)
+            để mô phỏng sát kỳ thi thật:
+          </p>
+
+          <p className="muted" style={{ fontSize: '0.8rem' }}>Supplemental practice only; this is not an official Pearson exam.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', margin: '0.85rem 0 1rem' }}>
+            <label
+              style={{
+                border: `2px solid ${preset === 'standard' ? 'var(--primary)' : 'var(--border)'}`,
+                borderRadius: '10px',
+                padding: '0.75rem',
+                cursor: 'pointer',
+                background: preset === 'standard' ? '#f8faff' : '#fff'
+              }}
+            >
+              <input
+                type="radio"
+                name="preset"
+                checked={preset === 'standard'}
+                onChange={() => setPreset('standard')}
+                style={{ marginRight: '0.5rem' }}
+              />
+              <strong>Standard Final Exam (~34–35 Questions • 35 mins)</strong>
+              <div className="muted" style={{ fontSize: '0.82rem', marginLeft: '1.35rem' }}>
+                12 Vocabulary + 15 Grammar / Error ID + 2 passages (7–8 questions), 34–35 total
+              </div>
+            </label>
+
+            <label
+              style={{
+                border: `2px solid ${preset === 'marathon' ? 'var(--primary)' : 'var(--border)'}`,
+                borderRadius: '10px',
+                padding: '0.75rem',
+                cursor: 'pointer',
+                background: preset === 'marathon' ? '#f8faff' : '#fff'
+              }}
+            >
+              <input
+                type="radio"
+                name="preset"
+                checked={preset === 'marathon'}
+                onChange={() => setPreset('marathon')}
+                style={{ marginRight: '0.5rem' }}
+              />
+              <strong>Full Marathon Exam (~45–46 Questions • 45 mins)</strong>
+              <div className="muted" style={{ fontSize: '0.82rem', marginLeft: '1.35rem' }}>
+                15 Vocabulary + 20 Grammar / Error ID + 3 passages (10–11 questions), 45–46 total
+              </div>
+            </label>
+          </div>
+
+          <button className="btn btn-primary" onClick={() => handleStart(preset)}>
+            <Play size={16} /> Start English Mock Exam
+          </button>
+          <div style={{ marginTop: '1rem' }}>
+            <button className="btn btn-sm" onClick={() => setShowQuestionBank((value) => !value)}>
+              {showQuestionBank ? 'Close question bank' : `Manage supplemental question bank (${customQuestions.length})`}
+            </button>
+            {showQuestionBank && <div style={{ marginTop: '0.85rem', padding: '0.85rem', border: '1px solid var(--border)', borderRadius: 12 }}>
+              <strong>Supplemental questions · saved on this device</strong>
+              <p className="muted" style={{ fontSize: '0.8rem' }}>Practice questions added here are not official textbook or exam questions.</p>
+              <div className="row" style={{ marginBottom: '0.65rem' }}>
+                <label className="btn btn-sm"><Upload size={14} /> Import JSON<input type="file" accept="application/json,.json" hidden onChange={(e) => importQuestionBank(e.target.files?.[0])} /></label>
+                <button className="btn btn-sm" onClick={exportQuestionBank}><Download size={14} /> Export JSON</button>
+              </div>
+              <div className="grid-2" style={{ gap: '0.5rem' }}>
+                <select className="essay-textarea" style={{ minHeight: 42, padding: '0.45rem' }} value={questionDraft.category || 'grammar'} onChange={(e) => setQuestionDraft((d) => ({ ...d, category: e.target.value }))}>
+                  <option value="grammar">Grammar / Error Identification</option><option value="vocabulary">Vocabulary in Context</option>
+                </select>
+                <select className="essay-textarea" style={{ minHeight: 42, padding: '0.45rem' }} value={questionDraft.unit} onChange={(e) => setQuestionDraft((d) => ({ ...d, unit: e.target.value }))}>{Array.from({ length: 10 }, (_, i) => <option key={i + 1} value={i + 1}>Unit {i + 1}</option>)}</select>
+              </div>
+              <textarea className="essay-textarea" rows="3" value={questionDraft.question} placeholder="Question and sentence in English" onChange={(e) => setQuestionDraft((d) => ({ ...d, question: e.target.value }))} />
+              {questionDraft.options.map((option, index) => <input key={index} className="essay-textarea" style={{ minHeight: 42, marginTop: '0.4rem', padding: '0.5rem' }} value={option} placeholder={`Option ${String.fromCharCode(65 + index)}`} onChange={(e) => setQuestionDraft((d) => ({ ...d, options: d.options.map((value, i) => i === index ? e.target.value : value) }))} />)}
+              <select className="essay-textarea" style={{ minHeight: 42, marginTop: '0.45rem', padding: '0.45rem' }} value={questionDraft.correctIndex} onChange={(e) => setQuestionDraft((d) => ({ ...d, correctIndex: Number(e.target.value) }))}>{questionDraft.options.map((_, index) => <option key={index} value={index}>Correct answer: {String.fromCharCode(65 + index)}</option>)}</select>
+              <textarea className="essay-textarea" rows="2" style={{ marginTop: '0.45rem' }} value={questionDraft.explanation} placeholder="Explanation (shown after submission)" onChange={(e) => setQuestionDraft((d) => ({ ...d, explanation: e.target.value }))} />
+              <button className="btn btn-primary btn-sm" style={{ marginTop: '0.55rem' }} onClick={saveQuestionDraft}><Plus size={14} /> {questionDraft.id ? 'Update question' : 'Add question'}</button>
+              {bankMessage && <p className="muted" role="status" style={{ fontSize: '0.82rem' }}>{bankMessage}</p>}
+              {customQuestions.map((q) => <div key={q.id} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--border)', padding: '0.45rem 0', fontSize: '0.8rem' }}>
+                <span><b>U{q.unit} · {q.category}</b> {q.question}</span>
+                <span className="row"><button className="btn btn-sm" onClick={() => setQuestionDraft({ ...q, unit: String(q.unit) })}>Edit</button><button className="btn btn-sm btn-danger-outline" onClick={() => setCustomQuestions((prev) => prev.filter((item) => item.id !== q.id))}>Delete</button></span>
+              </div>)}
+            </div>}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="row" style={{ marginBottom: '0.6rem' }}>
+            <Trophy size={18} color="#d97706" />
+            <h3 style={{ margin: 0 }}>Lịch sử điểm thi thử</h3>
+          </div>
+          {progress.mockHistory.length === 0 ? (
+            <p className="muted" style={{ fontSize: '0.88rem' }}>
+              Chưa có lượt thi nào. Hãy chọn một gói đề bên trái để làm thử!
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {progress.mockHistory.slice(0, 8).map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '10px',
+                    background: 'var(--surface-alt)',
+                    fontSize: '0.86rem'
+                  }}
+                >
+                  <span>
+                    <strong>{item.name}</strong> <span className="muted" style={{fontSize: "0.74rem"}}>{item.preset === "marathon" ? "Marathon" : "Standard"}{item.durationSec != null ? ` · ${Math.floor(item.durationSec / 60)} min` : ""}</span> • <span className="muted">{item.date}</span>
+                  </span>
+                  <span className="pill pill-success">
+                    {item.score}/{item.total} ({Math.round((item.score / item.total) * 100)}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {progress.mockHistory.length > 1 && <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+            <strong style={{ fontSize: '0.85rem' }}>Score history</strong>
+            <div style={{ display: 'flex', alignItems: 'end', gap: '0.45rem', height: 100, marginTop: '0.55rem' }}>
+              {[...progress.mockHistory].slice(0, 10).reverse().map((item, index) => {
+                const pct = item.total ? Math.round(item.score / item.total * 100) : 0;
+                return <div key={item.id} title={`${item.date}: ${pct}%`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'end', height: '100%', gap: 4 }}>
+                  <span style={{ fontSize: '0.68rem' }}>{pct}%</span><div style={{ width: '100%', height: `${Math.max(4, pct)}%`, background: 'linear-gradient(180deg, #818cf8, #4f46e5)', borderRadius: '5px 5px 0 0' }} /><span className="muted" style={{ fontSize: '0.65rem' }}>{index + 1}</span>
+                </div>;
+              })}
+            </div>
+            <span className="muted" style={{ fontSize: '0.72rem' }}>Attempts shown from oldest to newest.</span>
+          </div>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {/* 100% English Exam Header */}
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <h2 style={{ margin: 0 }}>Connectivity Level 3 — Final Practice Examination</h2>
+            <span className="muted" style={{ fontSize: '0.85rem' }}>
+              Answered {answeredCount} / {totalQuestions} questions • Choose the best answer (A, B, C, or D).
+            </span>
+          </div>
+          <div className="row">
+            <span className="pill pill-warning">
+              <Clock size={14} /> Time Remaining: {mins}:{secs}
+            </span>
+            {!submitted ? (
+                <button className="btn btn-primary" onClick={() => handleFinish(false)}>
+                Submit Exam
+              </button>
+            ) : (
+              <>
+                <button className="btn btn-sm" onClick={() => setShowViNotes((v) => !v)}>
+                  {showViNotes ? 'Hide Explanations' : 'Show Explanations'}
+                </button>
+                <button className="btn btn-sm" onClick={copyShareScore}>
+                  {copiedResult ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedResult ? 'Copied!' : 'Share Score'}
+                </button>
+                <button className="btn btn-primary btn-sm" onClick={() => handleStart(preset)}>
+                  <RotateCcw size={15} /> New Exam
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {submitted && (
+          <div
+            style={{
+              marginTop: '1rem',
+              padding: '0.9rem 1rem',
+              borderRadius: '12px',
+              background: 'linear-gradient(135deg, #ecfdf5 0%, #eef2ff 100%)',
+              border: '1px solid #a7f3d0',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem'
+            }}
+          >
+            <Award size={26} color="#059669" />
+            <div>
+              <strong>
+                Final Score: {score} / {totalQuestions} (
+                {Math.round((score / totalQuestions) * 100)}%)
+              </strong>
+              <div className="muted" style={{ fontSize: '0.84rem' }}>
+                Correct {score} · Incorrect {answeredCount - score} · Unanswered {totalQuestions - answeredCount} · Time used {Math.floor((exam.minutes * 60 - secondsLeft) / 60)}:{String((exam.minutes * 60 - secondsLeft) % 60).padStart(2, '0')}.
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ position: 'sticky', top: 76, zIndex: 20, padding: '0.85rem 1rem' }}>
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.55rem' }}>
+          <strong>Question Navigator</strong>
+          {!submitted && <span className="muted" style={{ fontSize: '0.82rem' }}>{answeredCount}/{totalQuestions} answered</span>}
+        </div>
+        <div style={{ height: 7, background: 'var(--surface-alt)', borderRadius: 99, overflow: 'hidden', marginBottom: '0.65rem' }}>
+          <div style={{ width: `${Math.round((submitted ? totalQuestions : answeredCount) / totalQuestions * 100)}%`, height: '100%', background: 'var(--primary)', transition: 'width 0.2s' }} />
+        </div>
+        <div className="row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
+          {exam.allQuestions.map((q, index) => {
+            const answered = answers[q.id] !== undefined;
+            return <button key={q.id} className={`btn btn-sm ${activeQuestionIndex === index ? 'btn-primary' : ''}`} title={`${q.part || q.badge || ''}${markedForReview[q.id] ? ' · Marked for review' : ''}`} onClick={() => goToQuestion(index)} style={{ minWidth: 38, padding: '0.3rem 0.55rem', background: activeQuestionIndex === index ? undefined : markedForReview[q.id] ? '#fff7ed' : answered ? '#ecfdf5' : '#fff', borderColor: markedForReview[q.id] ? '#fdba74' : answered ? '#86efac' : undefined }}>
+              {index + 1}{markedForReview[q.id] ? ' ⚑' : ''}
+            </button>;
+          })}
+        </div>
+        {!submitted && <div className="row" style={{ justifyContent: 'space-between', marginTop: '0.65rem' }}>
+          <button className="btn btn-sm" disabled={activeQuestionIndex === 0} onClick={() => goToQuestion(activeQuestionIndex - 1)}>Previous</button>
+          <button className="btn btn-sm" onClick={() => { const q = exam.allQuestions[activeQuestionIndex]; if (q) setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] })); }}>{markedForReview[exam.allQuestions[activeQuestionIndex]?.id] ? 'Unmark for Review' : 'Mark for Review'}</button>
+          <button className="btn btn-sm" disabled={activeQuestionIndex >= totalQuestions - 1} onClick={() => goToQuestion(activeQuestionIndex + 1)}>Next</button>
+        </div>}
+      </div>
+
+      {submitted && <div className="card">
+        <h3>Performance by section</h3>
+        <div className="grid-3">
+          {['Part 1: Vocabulary in Context', 'Part 2: Grammar & Error Identification', 'Part 3: Reading Comprehension'].map((section) => {
+            const sectionQuestions = exam.allQuestions.filter((q) => (q.part || '').startsWith(section));
+            const correct = sectionQuestions.filter((q) => answers[q.id] === q.correctIndex).length;
+            return <div key={section} className="pill" style={{ padding: '0.6rem 0.8rem', justifyContent: 'space-between' }}><span>{section.replace(/^Part \d: /, '')}</span><strong>{correct}/{sectionQuestions.length}</strong></div>;
+          })}
+        </div>
+      </div>}
+
+      {/* Part 1 & Part 2 */}
+      {[...exam.vocabQuestions, ...exam.grammarQuestions].map((q, idx) => {
+        const chosen = answers[q.id];
+        return (
+          <div key={q.id} id={`mock-question-${q.id}`} className="card">
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+              <span className="pill pill-primary">{q.part}</span>
+              <span className="muted" style={{ fontSize: '0.8rem' }}>
+                Question {idx + 1} • {q.badge}
+              </span>
+              {!submitted && <button className="btn btn-sm" onClick={() => setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}>{markedForReview[q.id] ? '⚑ Review' : 'Mark'}</button>}
+            </div>
+            {q.type === 'error' && getErrorSentenceParts(q) ? <>
+              <p style={{ fontWeight: 600, margin: '0 0 0.35rem' }}>Identify the incorrect section in this sentence:</p>
+              <p style={{ lineHeight: 2, fontSize: '1rem', margin: '0 0 0.7rem' }}>
+                {getErrorSentenceParts(q).map((part, partIndex) => part.index === undefined ? <span key={partIndex}>{part.text}</span> : <button key={partIndex} disabled={submitted} onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: part.index }))} style={{ border: 0, borderRadius: 5, padding: '0.1rem 0.2rem', font: 'inherit', cursor: submitted ? 'default' : 'pointer', background: submitted ? part.index === q.correctIndex ? '#bbf7d0' : part.index === chosen ? '#fecaca' : 'transparent' : chosen === part.index ? '#c7d2fe' : '#fef3c7' }}><sup style={{ fontWeight: 800 }}>{String.fromCharCode(65 + part.index)}</sup> {part.text}</button>)}
+              </p>
+            </> : <p style={{ fontWeight: 600, margin: '0 0 0.7rem', whiteSpace: 'pre-line' }}>{q.question}</p>}
+            {q.type !== 'error' && <div className="grid-2" style={{ gap: '0.55rem' }}>
+              {q.options.map((opt, optIdx) => {
+                let cls = 'option-btn';
+                if (submitted) {
+                  if (optIdx === q.correctIndex) cls += ' correct';
+                  else if (optIdx === chosen) cls += ' wrong';
+                }
+                return (
+                  <button
+                    key={optIdx}
+                    className={cls}
+                    disabled={submitted}
+                    style={{
+                      borderColor: !submitted && chosen === optIdx ? 'var(--primary)' : undefined,
+                      background: !submitted && chosen === optIdx ? 'var(--primary-soft)' : undefined
+                    }}
+                    onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                  >
+                    <strong>{String.fromCharCode(65 + optIdx)}.</strong>
+                    <span>{opt}</span>
+                  </button>
+                );
+              })}
+            </div>}
+            {submitted && (
+              <p style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.85rem', color: '#334155' }}>
+                <strong>Your answer:</strong> {chosen === undefined ? 'Unanswered' : `${String.fromCharCode(65 + chosen)}. ${q.options[chosen]}`} · <strong>Answer Key:</strong> {String.fromCharCode(65 + q.correctIndex)}.{' '}
+                {q.options[q.correctIndex]}
+                {showViNotes ? ` — ${q.explanation || 'No explanation supplied.'} (Unit ${q.unit || '—'}; ${q.type === 'error' ? 'Error identification' : q.category || 'Practice'})` : ''}
+              </p>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Part 3: Reading Passages & Questions */}
+      {exam.passages.map((passage, pIdx) => {
+        const pQuestions = exam.readingQuestions.filter((rq) => rq.passageId === passage.id);
+        const baseNum = exam.vocabQuestions.length + exam.grammarQuestions.length;
+        const offset = exam.passages
+          .slice(0, pIdx)
+          .reduce((acc, p) => acc + p.questions.length, 0);
+
+        return (
+          <div key={passage.id} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="card" style={{ background: '#fbfdff' }}>
+              <span className="pill pill-warning" style={{ marginBottom: '0.5rem' }}>
+                Part 3: Reading Comprehension — Passage {pIdx + 1}
+              </span>
+              <h3 style={{ marginBottom: '0.6rem' }}>{passage.title}</h3>
+              {passage.paragraphs.map((p) => (
+                <p key={p.id} style={{ fontSize: '0.95rem', lineHeight: 1.72 }}>
+                  {p.text}
+                </p>
+              ))}
+            </div>
+
+            {pQuestions.map((q, qIdx) => {
+              const chosen = answers[q.id];
+              const qNumber = baseNum + offset + qIdx + 1;
+              return (
+                <div key={q.id} id={`mock-question-${q.id}`} className="card">
+                  <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                    <span className="pill">{q.part}</span>
+                    <span className="muted" style={{ fontSize: '0.8rem' }}>
+                      Question {qNumber}
+                    </span>
+                    {!submitted && <button className="btn btn-sm" onClick={() => setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}>{markedForReview[q.id] ? '⚑ Review' : 'Mark'}</button>}
+                  </div>
+                  <p style={{ fontWeight: 600, margin: '0 0 0.7rem' }}>{q.question}</p>
+                  <div className="grid-2" style={{ gap: '0.55rem' }}>
+                    {q.options.map((opt, optIdx) => {
+                      let cls = 'option-btn';
+                      if (submitted) {
+                        if (optIdx === q.correctIndex) cls += ' correct';
+                        else if (optIdx === chosen) cls += ' wrong';
+                      }
+                      return (
+                        <button
+                          key={optIdx}
+                          className={cls}
+                          disabled={submitted}
+                          style={{
+                            borderColor: !submitted && chosen === optIdx ? 'var(--primary)' : undefined,
+                            background: !submitted && chosen === optIdx ? 'var(--primary-soft)' : undefined
+                          }}
+                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                        >
+                          <strong>{String.fromCharCode(65 + optIdx)}.</strong>
+                          <span>{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {submitted && (
+                    <p style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.85rem', color: '#334155' }}>
+                      <strong>Your answer:</strong> {chosen === undefined ? 'Unanswered' : `${String.fromCharCode(65 + chosen)}. ${q.options[chosen]}`} · <strong>Answer Key:</strong> {String.fromCharCode(65 + q.correctIndex)}.{' '}
+                      {q.options[q.correctIndex]}
+                      {showViNotes ? ` — ${q.explanation || 'No explanation supplied.'}` : ''}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
