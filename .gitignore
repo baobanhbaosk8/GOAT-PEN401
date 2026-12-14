@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Output của `npm run build` (bản cũ). Bản GitHub Pages nằm ở docs/ và PHẢI được commit.
+dist/
+
+# Local chỉnh riêng
+.env
+.env.*
+*.local
+
+# Hệ điều hành / editor
+.DS_Store
+Thumbs.db
