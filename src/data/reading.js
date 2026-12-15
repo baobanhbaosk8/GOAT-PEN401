@@ -298,5 +298,177 @@ export const READING_PASSAGES = [
         explanation: 'True: Chuyên gia khuyến nghị ban quản lý nên giới hạn số khách mỗi ngày và siết chặt quy định đường mòn.'
       }
     ]
+  },
+  {
+    id: 'r5',
+    unit: 5,
+    unitLabel: 'Unit 5 • Disasters & Emergencies',
+    title: 'When the Storm Arrives: Preparing a Community',
+    level: 'B1 (supplemental)',
+    topic: 'Disasters & emergencies',
+    sourceType: 'supplemental',
+    vocabulary: [
+      { word: 'preparedness', meaningVi: 'sự chuẩn bị', pos: 'noun', ipa: '/prɪˈpeərɪdnəs/', example: 'Emergency preparedness saves lives during a flood.', collocations: ['emergency preparedness', 'disaster preparedness'] },
+      { word: 'non-perishable', meaningVi: 'không dễ hỏng', pos: 'adjective', ipa: '/ˌnɒn ˈperɪʃəbl/', example: 'Keep non-perishable food in your emergency kit.', collocations: ['non-perishable food'] },
+      { word: 'evacuation', meaningVi: 'sự sơ tán', pos: 'noun', ipa: '/ɪˌvækjuˈeɪʃn/', example: 'Leaving early is safer than a late evacuation.', collocations: ['order an evacuation', 'evacuation route'] }
+    ],
+    recommendedMinutes: 8,
+    paragraphs: [
+      {
+        id: 'p1',
+        text: 'Emergency preparedness is not only a job for governments. In coastal towns where typhoons and floods are seasonal dangers, families who keep an emergency kit and a written plan usually recover far faster than families who do not. A basic kit holds bottled water, non-perishable food, a flashlight, spare batteries, a first-aid kit, candles, matches and a battery-powered radio. Nothing on the list is expensive, yet each item solves a specific problem when shops are closed and the power is out.'
+      },
+      {
+        id: 'p2',
+        text: 'The plan matters as much as the kit. Families should agree on a meeting point, learn where the nearest shelter is, and decide who will help elderly relatives or neighbours who live alone. When the storm arrives, people should take shelter, stay away from windows and listen to official warnings on the radio. If the authorities order an evacuation, leaving early is safer than waiting until the roads flood. After the storm, power lines may be down and tap water may be unsafe, so boiling water and avoiding loose cables can prevent serious injuries.'
+      },
+      {
+        id: 'p3',
+        text: 'Schools and workplaces can support this preparation by holding practice drills once a year. A drill teaches children how to leave a building calmly and shows adults which doors or roads may be blocked. Preparedness does not remove the danger of a natural disaster, but it reduces panic and saves lives.'
+      }
+    ],
+    questions: [
+      {
+        id: 'r5-q1',
+        type: 'Specific Information',
+        question: 'According to paragraph 1, which item belongs in a basic emergency kit?',
+        options: [
+          'A battery-powered radio',
+          'A washing machine',
+          'A new laptop',
+          'A mountain bike'
+        ],
+        correctIndex: 0,
+        evidenceParagraph: 'p1',
+        evidenceQuote: 'a flashlight, spare batteries, a first-aid kit, candles, matches and a battery-powered radio',
+        explanation: 'Đoạn 1 liệt kê đài radio dùng pin trong bộ đồ khẩn cấp cơ bản.'
+      },
+      {
+        id: 'r5-q2',
+        type: 'Specific Information',
+        question: 'According to paragraph 2, what should people do when the authorities order an evacuation?',
+        options: [
+          'Wait at home until the roads are clear',
+          'Leave early instead of waiting for the roads to flood',
+          'Drive to the beach to watch the storm',
+          'Telephone the radio station for permission'
+        ],
+        correctIndex: 1,
+        evidenceParagraph: 'p2',
+        evidenceQuote: 'If the authorities order an evacuation, leaving early is safer than waiting until the roads flood.',
+        explanation: 'Đoạn 2 khuyên nên rời đi sớm thay vì chờ đến khi đường bị ngập.'
+      },
+      {
+        id: 'r5-q3',
+        type: 'True / False / Not Given',
+        question: 'True / False / Not Given: After a storm, tap water is always safe to drink.',
+        options: ['True', 'False', 'Not Given'],
+        correctIndex: 1,
+        evidenceParagraph: 'p2',
+        evidenceQuote: 'tap water may be unsafe, so boiling water and avoiding loose cables can prevent serious injuries',
+        explanation: 'False: bài đọc nói nước máy có thể không an toàn và cần đun sôi.'
+      },
+      {
+        id: 'r5-q4',
+        type: 'Main Idea',
+        question: 'What is the main purpose of paragraph 3?',
+        options: [
+          'To explain how schools and workplaces help people prepare through drills',
+          'To prove that storms are impossible to survive',
+          'To describe the price of emergency radios in shops',
+          'To compare typhoons with earthquakes'
+        ],
+        correctIndex: 0,
+        evidenceParagraph: 'p3',
+        evidenceQuote: 'Schools and workplaces can support this preparation by holding practice drills once a year.',
+        explanation: 'Đoạn 3 tập trung vào vai trò của trường học và nơi làm việc trong việc luyện tập ứng phó.'
+      }
+    ]
+  },
+  {
+    id: 'r6',
+    unit: 10,
+    unitLabel: 'Unit 10 • The Natural World',
+    title: 'Walking the Highlands Safely',
+    level: 'B1 (supplemental)',
+    topic: 'Nature & travel',
+    sourceType: 'supplemental',
+    vocabulary: [
+      { word: 'slippery', meaningVi: 'trơn trượt', pos: 'adjective', ipa: '/ˈslɪpəri/', example: 'The rocks are slippery after the rain.', collocations: ['slippery rocks', 'slippery path'] },
+      { word: 'breathtaking', meaningVi: 'đẹp ngoạn mục', pos: 'adjective', ipa: '/ˈbreθteɪkɪŋ/', example: 'From the top you can see a breathtaking view.', collocations: ['breathtaking view', 'breathtaking scenery'] },
+      { word: 'coverage', meaningVi: 'vùng phủ sóng', pos: 'noun', ipa: '/ˈkʌvərɪdʒ/', example: 'Mobile phone coverage disappears in many valleys.', collocations: ['phone coverage', 'network coverage'] }
+    ],
+    recommendedMinutes: 8,
+    paragraphs: [
+      {
+        id: 'p1',
+        text: 'The highlands of northern Vietnam attract hikers with steep trails, thick fog and views that are spectacular when the clouds finally open. The same landscape, however, punishes visitors who forget basic safety. Weather changes quickly: a warm, sunny morning can turn foggy and cold by early afternoon, and slippery rocks cause most of the injuries reported on the main routes.'
+      },
+      {
+        id: 'p2',
+        text: 'Local guides advise hikers to start early, follow a marked trail and tell someone at the guesthouse which route they plan to take. A small backpack should hold water, a light rain jacket, a torch, snacks and a basic first-aid kit. Hikers should keep away from snakes, watch out for loose stones on steep sections and never swim in rough water near the waterfalls. Mobile phone coverage disappears in many valleys, so a paper map is still useful.'
+      },
+      {
+        id: 'p3',
+        text: 'The rewards are real. Hikers who respect the mountain usually describe the walk as exhausting but unforgettable, and many return the following year. The rule is simple: enjoy the breathtaking view, but keep an eye out for dangers and leave before the light fades.'
+      }
+    ],
+    questions: [
+      {
+        id: 'r6-q1',
+        type: 'Specific Information',
+        question: 'What does the writer say about the weather in the highlands?',
+        options: [
+          'It stays warm and sunny for the whole day.',
+          'It can change quickly during the day.',
+          'It never becomes foggy in the afternoon.',
+          'It is exactly the same every month of the year.'
+        ],
+        correctIndex: 1,
+        evidenceParagraph: 'p1',
+        evidenceQuote: 'a warm, sunny morning can turn foggy and cold by early afternoon',
+        explanation: 'Đoạn 1 cho biết thời tiết thay đổi nhanh: sáng nắng ấm, chiều có thể sương mù và lạnh.'
+      },
+      {
+        id: 'r6-q2',
+        type: 'Specific Information',
+        question: 'According to paragraph 2, why is a paper map still useful?',
+        options: [
+          'Because maps are cheaper than water',
+          'Because mobile phone coverage disappears in many valleys',
+          'Because guides are not allowed to use phones',
+          'Because paper maps show the weather forecast'
+        ],
+        correctIndex: 1,
+        evidenceParagraph: 'p2',
+        evidenceQuote: 'Mobile phone coverage disappears in many valleys, so a paper map is still useful.',
+        explanation: 'Đoạn 2 nêu rõ sóng điện thoại mất trong nhiều thung lũng nên bản đồ giấy vẫn hữu ích.'
+      },
+      {
+        id: 'r6-q3',
+        type: 'True / False / Not Given',
+        question: 'True / False / Not Given: All the main hiking routes have reliable mobile phone coverage.',
+        options: ['True', 'False', 'Not Given'],
+        correctIndex: 1,
+        evidenceParagraph: 'p2',
+        evidenceQuote: 'Mobile phone coverage disappears in many valleys',
+        explanation: 'False: bài đọc nói sóng điện thoại mất ở nhiều thung lũng, không phải luôn ổn định.'
+      },
+      {
+        id: 'r6-q4',
+        type: 'Main Idea',
+        question: 'What is the main idea of paragraph 3?',
+        options: [
+          'Hiking is too dangerous for most visitors.',
+          'The walk is worth the effort when hikers follow safety rules.',
+          'Tourists should never return to the same mountain.',
+          'Guides should carry all the luggage for tourists.'
+        ],
+        correctIndex: 1,
+        evidenceParagraph: 'p3',
+        evidenceQuote: 'Hikers who respect the mountain usually describe the walk as exhausting but unforgettable',
+        explanation: 'Đoạn 3 khẳng định chuyến đi đáng giá nếu người đi tôn trọng núi và giữ an toàn.'
+      }
+    ]
   }
 ];
