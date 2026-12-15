@@ -9,6 +9,7 @@
   --primary: #4338ca;
   --primary-hover: #3730a3;
   --primary-soft: #eef2ff;
+  --accent: #4f46e5;
   --success: #047857;
   --success-soft: #ecfdf5;
   --danger: #b91c1c;
@@ -30,6 +31,7 @@
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --primary-soft: #25244a;
+  --accent: #a5b4fc;
   --success: #34d399;
   --success-soft: #12382f;
   --danger: #f87171;
@@ -88,9 +90,10 @@ body {
 }
 
 h1, h2, h3, h4 {
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-family: 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
   margin: 0 0 0.5rem 0;
-  letter-spacing: -0.015em;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 
 button, input, select, textarea {
@@ -213,11 +216,29 @@ button, input, select, textarea {
 
 :root[data-theme='dark'] .option-btn.correct { color: #a7f3d0; }
 :root[data-theme='dark'] .option-btn.wrong { color: #fecaca; }
-:root[data-theme='dark'] .model-topic,
-:root[data-theme='dark'] .model-idea,
-:root[data-theme='dark'] .model-example,
-:root[data-theme='dark'] .model-overall { color: #172033; }
-:root[data-theme='dark'] .highlight-user { color: #172033; }
+:root[data-theme='dark'] .highlight-evidence {
+  background: #14532d;
+  color: #d1fae5;
+  border-bottom-color: #34d399;
+}
+:root[data-theme='dark'] .highlight-user {
+  background: #78350f;
+  color: #fef3c7;
+}
+:root[data-theme='dark'] .btn-danger-outline {
+  border-color: var(--danger);
+}
+:root[data-theme='dark'] .nav-tab.active {
+  border-color: var(--primary);
+}
+:root[data-theme='dark'] mark {
+  background: #78350f;
+  color: #fef3c7;
+}
+:root[data-theme='dark'] .model-topic { background: #312e81; color: #e0e7ff; }
+:root[data-theme='dark'] .model-idea { background: #14532d; color: #d1fae5; }
+:root[data-theme='dark'] .model-example { background: #78350f; color: #fef3c7; }
+:root[data-theme='dark'] .model-overall { background: #4c1d95; color: #ede9fe; }
 
 .topbar-inner {
   max-width: 1220px;
@@ -277,7 +298,7 @@ button, input, select, textarea {
 
 .nav-tab.active {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--accent);
   border-color: #c7d2fe;
 }
 
@@ -399,7 +420,7 @@ button, input, select, textarea {
 
 .pill-primary {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--accent);
 }
 
 .pill-success {
@@ -493,7 +514,7 @@ button, input, select, textarea {
 
 .option-btn:hover:not(:disabled) {
   border-color: var(--primary);
-  background: #f8faff;
+  background: var(--surface-alt);
 }
 
 .option-btn.correct {
