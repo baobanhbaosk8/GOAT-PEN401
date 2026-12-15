@@ -1,12 +1,12 @@
 # Connectivity 3 Final Prep (Pearson Level 3 — CEFR B1)
 
 Ứng dụng web ôn thi cuối kỳ **chi phí 0 đồng**, thiết kế riêng cho giáo trình **Pearson Connectivity Level 3 (Unit 1 – Unit 10)** gồm:
-- **Vocabulary Lab:** Flashcard thông minh + phát âm Web Speech API (0đ) + Game đua 60 giây (*Word Sprint*) + Điền từ ngữ cảnh.
+- **Vocabulary Lab:** 767 mục từ vựng, collocation và mẫu câu giao tiếp Unit 1–10 (flashcard + phát âm Web Speech API 0đ + game đua 60 giây *Word Sprint* + điền từ theo ngữ cảnh).
 - **Grammar Lab:** Tóm tắt ngữ pháp cả 10 Unit + Trắc nghiệm & Tìm lỗi sai + Giải thích chi tiết + Tự động lưu câu sai vào *Mistake Bank*.
 - **Grammar Lessons:** 53 chủ đề theo Unit 1–10, mỗi bài có tab Learn / Examples / Common Mistakes / Practice / Summary, practice 10 câu và tự động đánh dấu hoàn thành (>= 70%).
 - **Reading Lab:** Giao diện chia đôi màn hình chuẩn phòng thi, bôi vàng từ khóa (Highlighter), đếm giờ và định vị dẫn chứng (*Evidence Locator*).
 - **Writing Studio (Advantage & Disadvantage — 2 Paragraphs):** Khung viết 2 đoạn độc lập (Paragraph 1: Advantages, Paragraph 2: Disadvantages), chèn cụm từ nối 1 chạm, phân tích cân bằng số từ & lặp từ offline, bài mẫu phân tích màu, và nút **Copy Prompt chấm AI 0đ** (hoặc nhập Gemini Free API Key cá nhân).
-- **Mock Test & Bảng điểm nhóm:** Đề thi thử tổng hợp có bấm giờ và chia sẻ kết quả cho bạn bè.
+- **Mock Test:** 2 đề ngẫu nhiên (Standard 35 phút, Marathon 45 phút) + **8 đề thi cố định (Final Paper 1–8)**: đề tổng hợp, đề giữa kỳ Units 1–5, đề Units 6–10, đề chuyên từ vựng – collocation, đề chuyên ngữ pháp – tìm lỗi sai và đề chuyên đọc hiểu. Đề cố định dùng seed nên mọi người làm cùng một đề sẽ thấy đúng cùng một bộ câu hỏi.
 - **Test Center:** Unit Test (20 câu/20 phút), Progress Test 1–2 (40 câu/40 phút) và Full Grammar Test (50 câu/50 phút), có điểm theo Unit/chủ đề và lịch sử.
 
 ---

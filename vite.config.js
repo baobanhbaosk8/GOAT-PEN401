@@ -28,6 +28,15 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'docs',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Tách dữ liệu bài học (từ vựng, ngữ pháp, bài đọc) khỏi mã giao diện
+        // để mỗi tệp tải về nhỏ hơn và trình duyệt cache dữ liệu riêng.
+        manualChunks(id) {
+          if (id.includes('/src/data/')) return 'lesson-data';
+        }
+      }
+    }
   }
 });
