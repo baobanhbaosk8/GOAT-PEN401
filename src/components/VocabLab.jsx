@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   Flame,
+  Keyboard,
   Plus,
   Search,
   Swords,
@@ -17,6 +18,7 @@ import { VOCABULARY_ITEMS } from '../data/vocabulary';
 import { speakEnglish } from '../utils/speech';
 import { shuffleArray } from '../utils/random';
 import VocabBattle from './VocabBattle';
+import VocabTyping from './VocabTyping';
 
 export default function VocabLab({
   selectedUnit,
@@ -28,7 +30,7 @@ export default function VocabLab({
   onAddCustomVocab,
   onRemoveCustomVocab
 }) {
-  const [mode, setMode] = useState('flashcard'); // flashcard | sprint | cloze | import
+  const [mode, setMode] = useState('flashcard'); // flashcard | typing | sprint | cloze | import
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [onlyReview, setOnlyReview] = useState(false);
@@ -213,6 +215,12 @@ export default function VocabLab({
               onClick={() => setMode('flashcard')}
             >
               Flashcards
+            </button>
+            <button
+              className={`btn btn-sm ${mode === 'typing' ? 'btn-primary' : ''}`}
+              onClick={() => setMode('typing')}
+            >
+              <Keyboard size={14} /> Gõ từ
             </button>
             <button
               className={`btn btn-sm ${mode === 'sprint' ? 'btn-primary' : ''}`}
@@ -424,6 +432,16 @@ export default function VocabLab({
               </div>
             )}
           </div>
+        )}
+
+        {mode === 'typing' && (
+          <VocabTyping
+            items={filteredWords}
+            unitLabel={selectedUnit === 'all' ? 'Tất cả 10 Units' : `Unit ${selectedUnit}`}
+            knownVocabIds={progress.knownVocabIds}
+            onToggleKnown={onToggleKnown}
+            sessionKey={`${selectedUnit}|${categoryFilter}|${searchQuery}|${onlyReview ? 'review' : 'all'}`}
+          />
         )}
 
         {mode === 'sprint' && (
