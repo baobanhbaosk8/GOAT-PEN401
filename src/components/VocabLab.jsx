@@ -279,7 +279,7 @@ export default function VocabLab({
             <div style={{ position: 'relative', minWidth: '230px' }}>
               <Search
                 size={14}
-                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }}
+                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
               />
               <input
                 type="text"
@@ -290,7 +290,7 @@ export default function VocabLab({
                   width: '100%',
                   padding: '0.38rem 0.75rem 0.38rem 2rem',
                   borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border)',
                   fontSize: '0.84rem'
                 }}
               />
@@ -348,15 +348,15 @@ export default function VocabLab({
                       style={{
                         marginTop: '1.25rem',
                         paddingTop: '1rem',
-                        borderTop: '1px dashed #cbd5e1',
+                        borderTop: '1px dashed var(--border)',
                         maxWidth: '600px'
                       }}
                     >
-                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#4f46e5' }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--accent)' }}>
                         {currentCard.meaningVi}
                       </div>
                       {currentCard.collocation && (
-                        <div style={{ fontSize: '0.86rem', color: '#059669', margin: '0.35rem 0' }}>
+                        <div style={{ fontSize: '0.86rem', color: 'var(--success)', margin: '0.35rem 0' }}>
                           Collocation: <strong>{currentCard.collocation}</strong>
                         </div>
                       )}
@@ -416,7 +416,7 @@ export default function VocabLab({
                 </div>
               </>
             ) : (
-              <div className="card" style={{ textAlign: 'center', background: '#ecfdf5' }}>
+              <div className="card" style={{ textAlign: 'center', background: 'var(--success-soft)' }}>
                 <h3>Bạn đã đánh dấu thuộc hết từ vựng trong bộ lọc này!</h3>
                 <button className="btn btn-sm" onClick={() => setOnlyReview(false)}>
                   Xem lại toàn bộ từ vựng
@@ -443,7 +443,7 @@ export default function VocabLab({
                   Rèn phản xạ nhận diện nghĩa từ vựng Connectivity 3 trước giờ vào phòng thi!
                 </p>
                 {sprintTime === 0 && (
-                  <p style={{ fontWeight: 700, color: '#4f46e5', fontSize: '1.1rem' }}>
+                  <p style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '1.1rem' }}>
                     Hết giờ! Bạn đạt {sprintScore} điểm.
                   </p>
                 )}
@@ -497,7 +497,7 @@ export default function VocabLab({
               <span className="pill">Gợi ý nghĩa: {clozeWord.meaningVi} ({clozeWord.pos})</span>
             </div>
 
-            <div className="card" style={{ background: '#f8faff' }}>
+            <div className="card" style={{ background: 'var(--surface-alt)' }}>
               <p style={{ fontSize: '1.08rem', fontWeight: 500, margin: '0 0 1rem' }}>
                 {renderClozeSentence(clozeWord)}
               </p>
@@ -515,7 +515,7 @@ export default function VocabLab({
                     minWidth: '220px',
                     padding: '0.55rem 0.85rem',
                     borderRadius: '10px',
-                    border: '1px solid #cbd5e1'
+                    border: '1px solid var(--border)'
                   }}
                 />
                 <button type="submit" className="btn btn-primary">
@@ -544,7 +544,7 @@ export default function VocabLab({
                 </p>
               )}
               {clozeResult === 'reveal' && (
-                <p style={{ color: 'var(--primary)', fontWeight: 600, marginTop: '0.75rem' }}>
+                <p style={{ color: 'var(--accent)', fontWeight: 600, marginTop: '0.75rem' }}>
                   Đáp án: <strong>{clozeWord.word}</strong> — {clozeWord.example}
                 </p>
               )}
@@ -577,7 +577,7 @@ export default function VocabLab({
 
         {mode === 'import' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div className="card" style={{ background: '#f8faff' }}>
+            <div className="card" style={{ background: 'var(--surface-alt)' }}>
               <h3 style={{ margin: '0 0 0.4rem' }}>Nhập nhanh danh sách từ vựng của lớp bạn</h3>
               <p className="muted" style={{ fontSize: '0.85rem', margin: '0 0 0.75rem' }}>
                 Mỗi dòng 1 từ theo mẫu: <code>từ tiếng Anh | nghĩa tiếng Việt</code> (hoặc đầy đủ{' '}
@@ -589,7 +589,7 @@ export default function VocabLab({
                 <select
                   value={defaultUnit}
                   onChange={(e) => setDefaultUnit(Number(e.target.value))}
-                  style={{ padding: '0.35rem 0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+                  style={{ padding: '0.35rem 0.6rem', borderRadius: '8px', border: '1px solid var(--border)' }}
                 >
                   {CONNECTIVITY_UNITS.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -600,7 +600,7 @@ export default function VocabLab({
               </div>
               <textarea
                 className="essay-textarea"
-                style={{ minHeight: '140px', background: '#fff' }}
+                style={{ minHeight: '140px', background: 'var(--surface)' }}
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
                 placeholder={`Ví dụ:\nmake small talk | trò chuyện xã giao | 1 | phrase | It is easy to make small talk about the weather.\nhospitable | hiếu khách | 7 | adj`}
@@ -616,7 +616,7 @@ export default function VocabLab({
                 )}
               </div>
               {importNotice && (
-                <p style={{ marginTop: '0.6rem', fontWeight: 600, color: 'var(--primary)', fontSize: '0.88rem' }}>
+                <p style={{ marginTop: '0.6rem', fontWeight: 600, color: 'var(--accent)', fontSize: '0.88rem' }}>
                   {importNotice}
                 </p>
               )}
@@ -638,7 +638,7 @@ export default function VocabLab({
                         padding: '0.6rem 0.85rem',
                         borderRadius: '10px',
                         border: '1px solid var(--border)',
-                        background: '#fff'
+                        background: 'var(--surface)'
                       }}
                     >
                       <div>

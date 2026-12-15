@@ -84,7 +84,7 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
             </p>
           </div>
           <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            <div style={{ fontSize: '0.78rem', color: '#64748b' }}>Practice</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Practice</div>
             <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>
               {answered}/{total}
             </div>
@@ -109,7 +109,7 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
         <>
           <div className="card">
             <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Lightbulb size={18} color="#4f46e5" /> Grammar Explanation
+              <Lightbulb size={18} color="var(--accent)" /> Grammar Explanation
             </h3>
             <p style={{ margin: '0.4rem 0 0', whiteSpace: 'pre-line' }}>{topic.explanation}</p>
           </div>
@@ -119,13 +119,13 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
               <div
                 key={key}
                 style={{
-                  border: '1px solid #e0e7ff',
-                  background: '#f8faff',
+                  border: '1px solid var(--primary-soft)',
+                  background: 'var(--surface-alt)',
                   borderRadius: '12px',
                   padding: '0.85rem'
                 }}
               >
-                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#4f46e5', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   {key}
                 </div>
                 <div style={{ fontSize: '0.9rem', fontWeight: 600, marginTop: '0.3rem' }}>{value}</div>
@@ -168,13 +168,13 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
       {tab === 'examples' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {topic.examples.map((ex, i) => (
-            <div key={i} className="card" style={{ background: '#fbfdff' }}>
+            <div key={i} className="card" style={{ background: 'var(--surface-alt)' }}>
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.35rem' }}>
                 <span className="pill pill-primary">Example {i + 1}</span>
               </div>
               <p style={{ margin: 0, fontWeight: 600 }}>{ex.en}</p>
               <p className="muted" style={{ margin: '0.25rem 0 0' }}>{ex.vi}</p>
-              <p style={{ margin: '0.45rem 0 0', fontSize: '0.84rem', color: '#b45309' }}>{ex.note}</p>
+              <p style={{ margin: '0.45rem 0 0', fontSize: '0.84rem', color: 'var(--warning)' }}>{ex.note}</p>
             </div>
           ))}
         </div>
@@ -183,12 +183,12 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
       {tab === 'mistakes' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {topic.commonMistakes.map((item, i) => (
-            <div key={i} className="card" style={{ borderColor: '#fecaca', background: '#fffafa' }}>
+            <div key={i} className="card" style={{ borderColor: 'var(--danger)', background: 'var(--danger-soft)' }}>
               <div className="row" style={{ marginBottom: '0.4rem' }}>
                 <span className="pill pill-danger">Mistake {i + 1}</span>
               </div>
-              <p style={{ margin: 0, textDecoration: 'line-through', color: '#b91c1c' }}>{item.wrong}</p>
-              <p style={{ margin: '0.3rem 0 0', color: '#047857', fontWeight: 600 }}>{item.correct}</p>
+              <p style={{ margin: 0, textDecoration: 'line-through', color: 'var(--danger)' }}>{item.wrong}</p>
+              <p style={{ margin: '0.3rem 0 0', color: 'var(--success)', fontWeight: 600 }}>{item.correct}</p>
               <p className="muted" style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>{item.explanationVi}</p>
             </div>
           ))}
@@ -198,7 +198,7 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
       {tab === 'summary' && (
         <div className="card">
           <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <CheckCircle2 size={18} color="#059669" /> Quick Summary
+            <CheckCircle2 size={18} color="var(--success)" /> Quick Summary
           </h3>
           <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.1rem' }}>
             {topic.summary.map((s, i) => (
@@ -255,15 +255,15 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                   <div
                     key={ex.id}
                     style={{
-                      border: `1px solid ${isCorrect ? '#bbf7d0' : '#fecaca'}`,
-                      background: isCorrect ? '#f0fdf4' : '#fef2f2',
+                      border: `1px solid ${isCorrect ? 'var(--success)' : 'var(--danger)'}`,
+                      background: isCorrect ? 'var(--success-soft)' : 'var(--danger-soft)',
                       borderRadius: '10px',
                       padding: '0.7rem 0.85rem'
                     }}
                   >
                     <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.3rem' }}>
                       <span className="pill">Câu {i + 1} • {TYPE_LABEL[ex.type] || ex.type}</span>
-                      <span style={{ color: isCorrect ? '#047857' : '#b91c1c', fontWeight: 700, fontSize: '0.85rem' }}>
+                      <span style={{ color: isCorrect ? 'var(--success)' : 'var(--danger)', fontWeight: 700, fontSize: '0.85rem' }}>
                         {isCorrect ? <><CheckCircle2 size={15} /> Đúng</> : <><XCircle size={15} /> Sai</>}
                       </span>
                     </div>
@@ -294,14 +294,14 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                 const isAnswered = answeredQ !== undefined;
                 const isCorrect = isAnswered && gradeAnswer(ex, answeredQ);
                 return (
-                  <div key={ex.id} className="card" style={{ background: '#fff' }}>
+                  <div key={ex.id} className="card" style={{ background: 'var(--surface)' }}>
                     <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
                       <div className="row">
                         <span className="pill pill-primary">Câu {i + 1}</span>
                         <span className="pill">{TYPE_LABEL[ex.type] || ex.type}</span>
                       </div>
                       {isAnswered && (
-                        <span style={{ color: isCorrect ? '#047857' : '#b91c1c', fontWeight: 700, fontSize: '0.82rem' }}>
+                        <span style={{ color: isCorrect ? 'var(--success)' : 'var(--danger)', fontWeight: 700, fontSize: '0.82rem' }}>
                           {isCorrect ? <><CheckCircle2 size={15} /> Đúng</> : <><XCircle size={15} /> Sai</>}
                         </span>
                       )}
@@ -350,8 +350,8 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                             flex: '1 1 240px',
                             padding: '0.55rem 0.7rem',
                             borderRadius: '8px',
-                            border: '1px solid #cbd5e1',
-                            background: '#fff'
+                            border: '1px solid var(--border)',
+                            background: 'var(--surface)'
                           }}
                         />
                         <button

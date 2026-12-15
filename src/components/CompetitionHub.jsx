@@ -25,12 +25,6 @@ function getFirebaseHelp(error) {
   if (code.includes('permission-denied') || code.includes('firestore/permission-denied')) {
     return 'Firestore đã kết nối nhưng từ chối quyền. Hãy tạo Firestore Database và áp dụng tệp firestore.rules đi kèm source.';
   }
-  if (code.includes('auth/unauthorized-domain')) {
-    return `Tên miền ${window.location.hostname} chưa được Firebase cho phép. Vào Firebase Console → Authentication → Settings → Authorized domains → Add domain → nhập ${window.location.hostname}.`;
-  }
-  if (code.includes('auth/api-key-not-valid') || code.includes('auth/invalid-api-key')) {
-    return 'Khóa API Firebase trong src/utils/firebaseCompetition.js không hợp lệ với dự án pen401.';
-  }
   if (code.includes('unavailable') || code.includes('network')) {
     return 'Không kết nối được Firebase lúc này. Kiểm tra mạng hoặc thử lại sau.';
   }
@@ -49,11 +43,38 @@ function sortAttempts(items) {
     || (a.submittedAt?.toMillis?.() || 0) - (b.submittedAt?.toMillis?.() || 0));
 }
 
-export default function CompetitionHub({ studentName = '', initialRoomCode = '' }) {
-  const [category, setCategory] = useState('vocabulary');
+function summarizeAttempts(items) {
+  const best = new Map();
+  for (const attempt of items) {
+    const key = attempt.uid || attempt.name || attempt.id;
+    const current = best.get(key);
+    if (!current) {
+      best.set(key, { ...attempt, attempts: 1 });
+      continue;
+    }
+    const better = (attempt.pct || 0) > (current.pct || 0)
+      || ((attempt.pct || 0) === (current.pct || 0) && (attempt.timeSec || 0) < (current.timeSec || 0));
+    best.set(key, {
+      ...(better ? attempt : current),
+      attempts: current.attempts + 1
+    });
+  }
+  return sortAttempts([...best.values()]);
+}
+
+export default function CompetitionHub({ studentName = '', initialRoomCode = '', initialCategory = '' }) {
+  const [category, setCategory] = useState(
+    initialCategory && COMPETITION_CATEGORIES.some((item) => item.id === initialCategory)
+      ? initialCategory
+      : 'vocabulary'
+  );
   const [unit, setUnit] = useState('all');
   const [questionCount, setQuestionCount] = useState(10);
-  const [displayName, setDisplayName] = useState(studentName || '');
+  const [displayName, setDisplayName] = useState(() => {
+    if (studentName) return studentName;
+    try { return localStorage.getItem('connectivity3-display-name') || ''; } catch { return ''; }
+  });
+  const [boardMode, setBoardMode] = useState('best');
   const [joinCode, setJoinCode] = useState(initialRoomCode || '');
   const [room, setRoom] = useState(null);
   const [stage, setStage] = useState('setup');
@@ -78,10 +99,26 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
   const activeCategory = COMPETITION_CATEGORIES.find((item) => item.id === room?.category);
   const currentQuestion = deck[currentIndex];
   const rankedAttempts = useMemo(() => sortAttempts(attempts), [attempts]);
+  const bestAttempts = useMemo(() => summarizeAttempts(attempts), [attempts]);
+  const averagePct = useMemo(() => {
+    if (!attempts.length) return 0;
+    return Math.round(attempts.reduce((sum, item) => sum + (item.pct || 0), 0) / attempts.length);
+  }, [attempts]);
 
   useEffect(() => {
     if (studentName && !displayName) setDisplayName(studentName);
   }, [studentName, displayName]);
+
+  useEffect(() => {
+    if (!displayName.trim()) return;
+    try { localStorage.setItem('connectivity3-display-name', displayName.trim().slice(0, 32)); } catch { /* Storage can be disabled. */ }
+  }, [displayName]);
+
+  useEffect(() => {
+    if (initialCategory && COMPETITION_CATEGORIES.some((item) => item.id === initialCategory)) {
+      setCategory(initialCategory);
+    }
+  }, [initialCategory]);
 
   useEffect(() => {
     if (!initialRoomCode || autoJoinStarted.current) return;
@@ -118,15 +155,21 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
     return () => window.clearInterval(id);
   }, [stage, startedAt]);
 
-  async function handleCreateRoom() {
+  async function handleCreateRoom(overrides = {}) {
     if (!displayName.trim()) {
       setError('Nhập tên hiển thị để bạn bè nhận ra kết quả của bạn.');
       return;
     }
+    const nextCategory = overrides.category || category;
+    const nextUnit = overrides.unit || unit;
+    const nextQuestionCount = overrides.questionCount || questionCount;
     setBusy(true);
     setError('');
     try {
-      const nextRoom = await createCompetitionRoom({ category, unit, questionCount: category === 'writing' ? 1 : Number(questionCount) });
+      const nextRoom = await createCompetitionRoom({ category: nextCategory, unit: nextUnit, questionCount: nextCategory === 'writing' ? 1 : Number(nextQuestionCount) });
+      setCategory(nextCategory);
+      setUnit(nextUnit);
+      setQuestionCount(nextQuestionCount);
       setRoom(nextRoom);
       setStage('lobby');
       setAttempts([]);
@@ -284,7 +327,21 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
         </div>
 
         {stage === 'setup' && (
-          <div className="grid-2">
+          <div>
+            <div className="row" style={{ marginBottom: '0.9rem' }}>
+              <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 600 }}>Tạo nhanh phòng 10 câu:</span>
+              {COMPETITION_CATEGORIES.map((item) => (
+                <button
+                  key={item.id}
+                  className="btn btn-sm"
+                  onClick={() => handleCreateRoom({ category: item.id })}
+                  disabled={busy}
+                >
+                  <Play size={13} /> {item.title}
+                </button>
+              ))}
+            </div>
+            <div className="grid-2">
             <div className="card" style={{ background: 'var(--surface-alt)' }}>
               <h2 style={{ fontSize: '1.1rem' }}>Tạo phòng mới</h2>
               <label className="field-label" htmlFor="competition-name">Tên hiển thị</label>
@@ -309,7 +366,7 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
                 </div>
               </div>
               {category === 'writing' && <p className="muted" style={{ fontSize: '0.82rem' }}>Writing dùng một đề chung và chấm 10 tiêu chí về cấu trúc, độ dài, liên kết, ví dụ và câu Overall. Bảng chỉ lưu điểm, không lưu bài viết.</p>}
-              <button className="btn btn-primary" style={{ marginTop: '0.75rem' }} onClick={handleCreateRoom} disabled={busy}>
+              <button className="btn btn-primary" style={{ marginTop: '0.75rem' }} onClick={() => handleCreateRoom()} disabled={busy}>
                 {busy ? <LoaderCircle size={16} className="spin" /> : <Play size={16} />} Tạo phòng thi
               </button>
             </div>
@@ -322,6 +379,7 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
                 <button className="btn btn-primary" onClick={() => handleJoinRoom()} disabled={busy}>{busy ? 'Đang vào…' : 'Vào phòng'}</button>
               </div>
               <p className="muted" style={{ fontSize: '0.82rem', marginTop: '1rem' }}>Mỗi lượt thi lưu tên, nội dung, điểm, phần trăm và thời gian để xếp hạng trong phòng.</p>
+            </div>
             </div>
           </div>
         )}
@@ -342,7 +400,15 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
                 <button className="btn" onClick={backToSetup}>Rời phòng</button>
               </div>
             </div>
-            <Leaderboard attempts={rankedAttempts} category={activeCategory} />
+            <Leaderboard
+              attempts={rankedAttempts}
+              best={bestAttempts}
+              mode={boardMode}
+              onModeChange={setBoardMode}
+              category={activeCategory}
+              averagePct={averagePct}
+              totalAttempts={attempts.length}
+            />
           </div>
         )}
 
@@ -395,7 +461,15 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
               {room.category !== 'writing' && <div className="review-list">{deck.map((question, index) => <div className="card" key={question.id} style={{ marginTop: '0.55rem', padding: '0.75rem' }}><strong>{index + 1}. {question.prompt}</strong><p className="muted" style={{ margin: '0.25rem 0' }}>Bạn chọn: {answers[index] === undefined ? 'Bỏ trống' : question.choices[answers[index]]}</p><p style={{ margin: 0, color: answers[index] === question.correctIndex ? 'var(--success)' : 'var(--danger)' }}>Đáp án: {question.choices[question.correctIndex]}</p></div>)}</div>}
               <div className="row" style={{ marginTop: '0.85rem' }}><button className="btn btn-primary" onClick={startChallenge}>Thi lượt mới</button><button className="btn" onClick={backToSetup}>Về màn hình phòng</button></div>
             </div>
-            <Leaderboard attempts={rankedAttempts} category={activeCategory} />
+            <Leaderboard
+              attempts={rankedAttempts}
+              best={bestAttempts}
+              mode={boardMode}
+              onModeChange={setBoardMode}
+              category={activeCategory}
+              averagePct={averagePct}
+              totalAttempts={attempts.length}
+            />
           </div>
         )}
 
@@ -405,17 +479,24 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '' 
   );
 }
 
-function Leaderboard({ attempts, category }) {
+function Leaderboard({ attempts, best, mode, onModeChange, category, averagePct, totalAttempts }) {
+  const rows = mode === 'best' ? best : attempts;
+  const players = best.length;
   return (
     <section className="card" aria-live="polite">
       <div className="section-header" style={{ marginBottom: '0.6rem' }}>
-        <div><h2 style={{ fontSize: '1.1rem' }}><Trophy size={17} /> Bảng xếp hạng trực tiếp</h2><p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>{category?.title || 'Kết quả từng lượt'} · cao nhất trước, thời gian là tiêu chí phụ.</p></div>
-        <span className="pill">{attempts.length} lượt</span>
+        <div><h2 style={{ fontSize: '1.1rem' }}><Trophy size={17} /> Bảng xếp hạng trực tiếp</h2><p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>{category?.title || 'Kết quả từng lượt'} · xếp theo % đúng, thời gian là tiêu chí phụ.</p></div>
+        <span className="pill">{players} người chơi</span>
       </div>
-      {attempts.length ? (
+      <div className="row" style={{ marginBottom: '0.7rem' }}>
+        <button className={`btn btn-sm ${mode === 'best' ? 'btn-primary' : ''}`} onClick={() => onModeChange('best')} aria-pressed={mode === 'best'}>Tốt nhất mỗi người</button>
+        <button className={`btn btn-sm ${mode === 'all' ? 'btn-primary' : ''}`} onClick={() => onModeChange('all')} aria-pressed={mode === 'all'}>Mọi lượt ({totalAttempts})</button>
+        <span className="pill">Điểm TB {averagePct}%</span>
+      </div>
+      {rows.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          {attempts.map((attempt, index) => <div key={attempt.id} className="leaderboard-row">
-            <strong>#{index + 1} {attempt.name || 'Học viên'}</strong>
+          {rows.map((attempt, index) => <div key={attempt.id} className="leaderboard-row">
+            <strong>#{index + 1} {attempt.name || 'Học viên'}{mode === 'best' && attempt.attempts > 1 ? <span className="muted" style={{ fontWeight: 500 }}> · {attempt.attempts} lượt</span> : null}</strong>
             <span>{attempt.score}/{attempt.total} · {attempt.pct}%</span>
             <span className="muted">{formatTime(attempt.timeSec)}</span>
           </div>)}

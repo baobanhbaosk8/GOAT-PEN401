@@ -164,7 +164,7 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
     const pct = exam.questions.length ? Math.round((score / exam.questions.length) * 100) : 0;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div className="card" style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #eef2ff 100%)', borderColor: '#a7f3d0' }}>
+        <div className="card" style={{ background: 'linear-gradient(135deg, var(--success-soft) 0%, var(--primary-soft) 100%)', borderColor: 'var(--success)' }}>
           <div className="row" style={{ justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
             <div>
               <span className="pill pill-success" style={{ marginBottom: '0.4rem' }}>
@@ -215,15 +215,15 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
                   <div
                     key={q.id}
                     style={{
-                      border: `1px solid ${correct ? '#bbf7d0' : '#fecaca'}`,
-                      background: correct ? '#f0fdf4' : '#fef2f2',
+                      border: `1px solid ${correct ? 'var(--success)' : 'var(--danger)'}`,
+                      background: correct ? 'var(--success-soft)' : 'var(--danger-soft)',
                       borderRadius: '10px',
                       padding: '0.7rem 0.85rem'
                     }}
                   >
                     <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.3rem' }}>
                       <span className="pill">Câu {i + 1} • Unit {q.unitId} • {q.topicTitle}</span>
-                      <span style={{ color: correct ? '#047857' : '#b91c1c', fontWeight: 700, fontSize: '0.85rem' }}>
+                      <span style={{ color: correct ? 'var(--success)' : 'var(--danger)', fontWeight: 700, fontSize: '0.85rem' }}>
                         {correct ? 'Đúng' : 'Sai'}
                       </span>
                     </div>
@@ -269,14 +269,14 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
           const isAnswered = chosen !== undefined && chosen !== '';
           const correct = isAnswered && isCorrect(q, chosen);
           return (
-            <div key={q.id} className="card" style={{ background: '#fff' }}>
+            <div key={q.id} className="card" style={{ background: 'var(--surface)' }}>
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
                 <div className="row">
                   <span className="pill pill-primary">Câu {i + 1}</span>
                   <span className="pill">Unit {q.unitId} • {q.topicTitle}</span>
                 </div>
                 {isAnswered && (
-                  <span style={{ color: correct ? '#047857' : '#b91c1c', fontWeight: 700, fontSize: '0.82rem' }}>
+                  <span style={{ color: correct ? 'var(--success)' : 'var(--danger)', fontWeight: 700, fontSize: '0.82rem' }}>
                     {correct ? 'Đúng' : 'Sai'}
                   </span>
                 )}
@@ -322,8 +322,8 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
                       flex: '1 1 260px',
                       padding: '0.55rem 0.7rem',
                       borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      background: '#fff'
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface)'
                     }}
                   />
                 </div>
@@ -413,7 +413,7 @@ function TestStartScreen({ unitId, setUnitId, onStart, progress, onClearTestHist
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
           <h3 style={{ margin: 0 }}>Lịch sử bài thi</h3>
           <div className="row">
-            <Trophy size={18} color="#d97706" />
+            <Trophy size={18} color="var(--warning)" />
             {(progress.grammarTestHistory || []).length > 0 && (
               <button className="btn btn-sm" onClick={onClearTestHistory}>
                 Xóa lịch sử

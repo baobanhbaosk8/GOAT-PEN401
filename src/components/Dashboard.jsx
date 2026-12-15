@@ -56,8 +56,8 @@ export default function Dashboard({
       <div
         className="card dashboard-hero"
         style={{
-          background: 'linear-gradient(135deg, #eef2ff 0%, #f0f9ff 100%)',
-          borderColor: '#c7d2fe'
+          background: 'linear-gradient(135deg, var(--primary-soft) 0%, var(--surface-alt) 100%)',
+          borderColor: 'var(--primary)'
         }}
       >
         <div className="section-header" style={{ marginBottom: '0.75rem' }}>
@@ -75,7 +75,7 @@ export default function Dashboard({
             </p>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', minWidth: '210px' }}>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
               Tên của bạn (hiện trên Bảng điểm):
             </label>
             <input
@@ -86,8 +86,8 @@ export default function Dashboard({
               style={{
                 padding: '0.45rem 0.75rem',
                 borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                background: '#fff'
+                border: '1px solid var(--border)',
+                background: 'var(--surface)'
               }}
             />
           </div>
@@ -113,7 +113,7 @@ export default function Dashboard({
         <div className="card">
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
             <span className="pill pill-primary">Vocabulary</span>
-            <BookOpen size={18} color="#4f46e5" />
+            <BookOpen size={18} color="var(--accent)" />
           </div>
           <h3 style={{ fontSize: '1.35rem' }}>
             {progress.knownVocabIds.length}/{allVocab.length} từ
@@ -132,7 +132,7 @@ export default function Dashboard({
         <div className="card">
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
             <span className="pill pill-success">Grammar</span>
-            <CheckCircle2 size={18} color="#059669" />
+            <CheckCircle2 size={18} color="var(--success)" />
           </div>
           <h3 style={{ fontSize: '1.35rem' }}>
             {completedTopicCount}/{totalTopics} chủ đề
@@ -160,7 +160,7 @@ export default function Dashboard({
         <div className="card">
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
             <span className="pill pill-warning">Reading</span>
-            <FileText size={18} color="#d97706" />
+            <FileText size={18} color="var(--warning)" />
           </div>
           <h3 style={{ fontSize: '1.35rem' }}>
             {completedReadingCount}/{totalReadingPassages} bài
@@ -179,7 +179,7 @@ export default function Dashboard({
         <div className="card">
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
             <span className="pill pill-primary">Writing 2-Para</span>
-            <Flame size={18} color="#4f46e5" />
+            <Flame size={18} color="var(--accent)" />
           </div>
           <h3 style={{ fontSize: '1.35rem' }}>{essayCount} bài nháp</h3>
           <p className="muted" style={{ fontSize: '0.82rem', margin: '0.65rem 0 0.95rem' }}>
@@ -210,7 +210,7 @@ export default function Dashboard({
                 border: '1px solid var(--border)',
                 borderRadius: '12px',
                 padding: '0.95rem',
-                background: '#fbfdff',
+                background: 'var(--surface-alt)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -220,12 +220,12 @@ export default function Dashboard({
               <div>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <span className="pill pill-primary">{u.code}</span>
-                  <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                     {u.grammarFocus}
                   </span>
                 </div>
                 <h4 style={{ marginTop: '0.45rem', fontSize: '1rem' }}>
-                  {u.title} <span style={{ fontWeight: 400, color: '#64748b' }}>— {u.viTitle}</span>
+                  {u.title} <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>— {u.viTitle}</span>
                 </h4>
               </div>
               <div className="row">

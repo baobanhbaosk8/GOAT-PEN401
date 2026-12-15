@@ -3,12 +3,33 @@ import { Award, Check, Clock, Copy, Play, RotateCcw, Trophy, Flag, Download, Upl
 import { GRAMMAR_QUESTIONS } from '../data/grammar';
 import { VOCABULARY_ITEMS } from '../data/vocabulary';
 import { READING_PASSAGES } from '../data/reading';
-import { shuffleArray } from '../utils/random';
 import { MOCK_VOCAB_CONTEXTS, MOCK_VOCAB_DISTRACTORS } from '../data/mockVocabularyContexts';
 
 const GENERIC_VOCAB_CONTEXT = /in unit\s+\d+|key term related to|understanding what is|people often .+ as part of|people choose to .+ when dealing with|these .+ are especially relevant|many people choose to|before making big changes|many students .+ topics related to/i;
 
-function buildEnglishVocabCloze(item, allVocab) {
+function shuffleWith(list, rand = Math.random) {
+  const next = [...list];
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next;
+}
+
+// Repeated shuffles of the same seed always produce the same paper, so every
+// student sitting "Final Paper 3" gets exactly the same questions.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildEnglishVocabCloze(item, allVocab, rand = Math.random) {
   const escaped = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(`\\b${escaped}\\b`, 'i');
   if (!regex.test(item.example)) return null;
@@ -22,8 +43,8 @@ function buildEnglishVocabCloze(item, allVocab) {
   const fallbackPool = allVocab.filter(matches);
   const source = sameUnitAndPos.length >= 3 ? sameUnitAndPos : samePos.length >= 3 ? samePos : sameUnit.length >= 3 ? sameUnit : categoryPool.length >= 3 ? categoryPool : fallbackPool;
   const handPickedDistractors = MOCK_VOCAB_DISTRACTORS[item.word.toLowerCase()];
-  const distractors = handPickedDistractors || shuffleArray(source).slice(0, 3).map((d) => d.word);
-  const options = shuffleArray([item.word, ...distractors]);
+  const distractors = handPickedDistractors || shuffleWith(source, rand).slice(0, 3).map((d) => d.word);
+  const options = shuffleWith([item.word, ...distractors], rand);
 
   return {
     id: `mv-${item.id}`,
@@ -36,15 +57,15 @@ function buildEnglishVocabCloze(item, allVocab) {
   };
 }
 
-function shuffleQuestionOptions(question) {
+function shuffleQuestionOptions(question, rand = Math.random) {
   if (question.type === 'error' || !Array.isArray(question.options) || question.options.length < 2) return question;
-  const shuffled = shuffleArray(question.options.map((text, index) => ({ text, correct: index === question.correctIndex })));
+  const shuffled = shuffleWith(question.options.map((text, index) => ({ text, correct: index === question.correctIndex })), rand);
   return { ...question, options: shuffled.map((item) => item.text), correctIndex: shuffled.findIndex((item) => item.correct) };
 }
 
-function chooseReadingPassages(passages, count, minQuestions, maxQuestions) {
+function chooseReadingPassages(passages, count, minQuestions, maxQuestions, rand = Math.random) {
   const candidates = [];
-  const randomized = shuffleArray(passages);
+  const randomized = shuffleWith(passages, rand);
   const visit = (startIndex, chosen) => {
     if (chosen.length === count) {
       const questionCount = chosen.reduce((sum, passage) => sum + passage.questions.length, 0);
@@ -56,50 +77,197 @@ function chooseReadingPassages(passages, count, minQuestions, maxQuestions) {
     }
   };
   visit(0, []);
-  return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : randomized.slice(0, count);
+  return candidates.length ? candidates[Math.floor(rand() * candidates.length)] : randomized.slice(0, count);
 }
 
-function buildExamSet(vocabList = VOCABULARY_ITEMS, preset = 'standard', customQuestions = []) {
-  const config =
-    preset === 'marathon'
-      ? { vocabCount: 15, grammarCount: 20, readingCount: 3, minutes: 45 }
-      : { vocabCount: 12, grammarCount: 15, readingCount: 2, minutes: 35 };
+// Two random presets + eight fixed final papers. Fixed papers use a seed, so
+// "Final Paper 3" is always the same test on every device and every attempt.
+export const EXAM_PRESETS = [
+  {
+    id: 'standard',
+    label: 'Standard Final Exam',
+    tag: 'Random',
+    minutes: 35,
+    vocabCount: 12,
+    grammarCount: 15,
+    readingCount: 2,
+    minReadingQuestions: 7,
+    maxReadingQuestions: 8,
+    description: 'Randomly mixed every time · 12 Vocabulary + 15 Grammar / Error ID + 2 passages'
+  },
+  {
+    id: 'marathon',
+    label: 'Full Marathon Exam',
+    tag: 'Random',
+    minutes: 45,
+    vocabCount: 15,
+    grammarCount: 20,
+    readingCount: 3,
+    minReadingQuestions: 10,
+    maxReadingQuestions: 11,
+    description: 'Randomly mixed every time · 15 Vocabulary + 20 Grammar / Error ID + 3 passages'
+  },
+  {
+    id: 'paper1',
+    label: 'Final Paper 1 · Mixed Skills A',
+    tag: 'Fixed paper',
+    minutes: 40,
+    vocabCount: 15,
+    grammarCount: 18,
+    readingCount: 2,
+    minReadingQuestions: 7,
+    maxReadingQuestions: 8,
+    seed: 5101,
+    description: '15 Vocabulary + 18 Grammar / Error ID + 2 passages · 40 minutes'
+  },
+  {
+    id: 'paper2',
+    label: 'Final Paper 2 · Mixed Skills B',
+    tag: 'Fixed paper',
+    minutes: 42,
+    vocabCount: 15,
+    grammarCount: 20,
+    readingCount: 2,
+    minReadingQuestions: 7,
+    maxReadingQuestions: 8,
+    seed: 5102,
+    description: '15 Vocabulary + 20 Grammar / Error ID + 2 passages · 42 minutes'
+  },
+  {
+    id: 'paper3',
+    label: 'Final Paper 3 · Full-length',
+    tag: 'Fixed paper',
+    minutes: 45,
+    vocabCount: 15,
+    grammarCount: 22,
+    readingCount: 3,
+    minReadingQuestions: 10,
+    maxReadingQuestions: 11,
+    seed: 5103,
+    description: '15 Vocabulary + 22 Grammar / Error ID + 3 passages · 45 minutes'
+  },
+  {
+    id: 'paper4',
+    label: 'Final Paper 4 · Units 1–5',
+    tag: 'Fixed paper',
+    minutes: 40,
+    vocabCount: 15,
+    grammarCount: 22,
+    readingCount: 2,
+    minReadingQuestions: 7,
+    maxReadingQuestions: 8,
+    seed: 5104,
+    unitIds: [1, 2, 3, 4, 5],
+    description: 'Mid-course check · vocabulary and grammar from Units 1–5 + 2 passages · 40 minutes'
+  },
+  {
+    id: 'paper5',
+    label: 'Final Paper 5 · Units 6–10',
+    tag: 'Fixed paper',
+    minutes: 40,
+    vocabCount: 15,
+    grammarCount: 22,
+    readingCount: 2,
+    minReadingQuestions: 7,
+    maxReadingQuestions: 8,
+    seed: 5105,
+    unitIds: [6, 7, 8, 9, 10],
+    description: 'Second-half check · vocabulary and grammar from Units 6–10 + 2 passages · 40 minutes'
+  },
+  {
+    id: 'paper6',
+    label: 'Final Paper 6 · Vocabulary & Collocations',
+    tag: 'Fixed paper',
+    minutes: 35,
+    vocabCount: 30,
+    grammarCount: 8,
+    readingCount: 1,
+    minReadingQuestions: 3,
+    maxReadingQuestions: 4,
+    seed: 5106,
+    description: '30 Vocabulary in Context + 8 Grammar + 1 passage · 35 minutes'
+  },
+  {
+    id: 'paper7',
+    label: 'Final Paper 7 · Grammar & Error ID',
+    tag: 'Fixed paper',
+    minutes: 40,
+    vocabCount: 10,
+    grammarCount: 30,
+    readingCount: 1,
+    minReadingQuestions: 3,
+    maxReadingQuestions: 4,
+    seed: 5107,
+    description: '10 Vocabulary + 30 Grammar / Error ID + 1 passage · 40 minutes'
+  },
+  {
+    id: 'paper8',
+    label: 'Final Paper 8 · Reading Intensive',
+    tag: 'Fixed paper',
+    minutes: 45,
+    vocabCount: 10,
+    grammarCount: 12,
+    readingCount: 4,
+    minReadingQuestions: 12,
+    maxReadingQuestions: 20,
+    seed: 5108,
+    description: '10 Vocabulary + 12 Grammar + 4 reading passages · 45 minutes'
+  }
+];
+
+export function getExamPreset(presetId) {
+  return EXAM_PRESETS.find((item) => item.id === presetId) || EXAM_PRESETS[0];
+}
+
+function buildExamSet(vocabList = VOCABULARY_ITEMS, presetId = 'standard', customQuestions = []) {
+  const config = getExamPreset(presetId);
+  const rand = config.seed ? mulberry32(config.seed) : Math.random;
+  const shuffle = (list) => shuffleWith(list, rand);
+  const inScope = (item) => !config.unitIds || config.unitIds.includes(Number(item.unit));
+  const scopedVocab = vocabList.filter(inScope);
 
   // Build 100% English Vocabulary-in-Context questions
-  const contextualVocab = vocabList.map((item) => ({
+  const contextualVocab = scopedVocab.map((item) => ({
     ...item,
     example: MOCK_VOCAB_CONTEXTS[item.word.toLowerCase()] || item.example
   }));
-  const generatedVocab = shuffleArray(contextualVocab)
-    .map((item) => buildEnglishVocabCloze(item, vocabList))
-    .filter((question) => question && !GENERIC_VOCAB_CONTEXT.test(question.question))
+  const generatedVocab = shuffle(contextualVocab)
+    .map((item) => buildEnglishVocabCloze(item, scopedVocab, rand))
+    .filter((question) => question && !GENERIC_VOCAB_CONTEXT.test(question.question));
   const customVocab = customQuestions.filter((q) => q.category === 'vocabulary').map((q) => ({
     ...q, part: 'Part 1: Vocabulary in Context', badge: `Unit ${q.unit}`, type: 'mcq'
   }));
-  const eligibleVocab = shuffleArray([...generatedVocab, ...customVocab]).slice(0, config.vocabCount).map(shuffleQuestionOptions);
+  const eligibleVocab = shuffle([...generatedVocab, ...customVocab])
+    .slice(0, config.vocabCount)
+    .map((question) => shuffleQuestionOptions(question, rand));
 
-  const grammarQuestions = shuffleArray([...GRAMMAR_QUESTIONS, ...customQuestions.filter((q) => q.category === 'grammar')])
+  const scopedGrammar = GRAMMAR_QUESTIONS.filter(inScope);
+  const grammarQuestions = shuffle([...scopedGrammar, ...customQuestions.filter((q) => q.category === 'grammar')])
     .slice(0, config.grammarCount)
     .map((q) => shuffleQuestionOptions({
       ...q,
       part: 'Part 2: Grammar & Error Identification',
       badge: `Unit ${q.unit} • ${q.type === 'error' ? 'Error ID' : 'Grammar'}`
-    }));
+    }, rand));
 
-  const selectedPassages = preset === 'marathon'
-    ? chooseReadingPassages(READING_PASSAGES, config.readingCount, 10, 11)
-    : chooseReadingPassages(READING_PASSAGES, config.readingCount, 7, 8);
+  const selectedPassages = chooseReadingPassages(
+    READING_PASSAGES.filter(inScope),
+    config.readingCount,
+    config.minReadingQuestions,
+    config.maxReadingQuestions,
+    rand
+  );
   const readingQuestions = selectedPassages.flatMap((passage, pIdx) =>
     passage.questions.map((q) => shuffleQuestionOptions({
       ...q,
       part: `Part 3: Reading Comprehension — Passage ${pIdx + 1}`,
       badge: `Passage ${pIdx + 1}`,
       passageId: passage.id
-    }))
+    }, rand))
   );
 
   return {
-    preset,
+    preset: config.id,
     minutes: config.minutes,
     vocabQuestions: eligibleVocab,
     grammarQuestions,
@@ -323,54 +491,42 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
           </p>
 
           <p className="muted" style={{ fontSize: '0.8rem' }}>Supplemental practice only; this is not an official Pearson exam.</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', margin: '0.85rem 0 1rem' }}>
-            <label
-              style={{
-                border: `2px solid ${preset === 'standard' ? 'var(--primary)' : 'var(--border)'}`,
-                borderRadius: '10px',
-                padding: '0.75rem',
-                cursor: 'pointer',
-                background: preset === 'standard' ? '#f8faff' : '#fff'
-              }}
-            >
-              <input
-                type="radio"
-                name="preset"
-                checked={preset === 'standard'}
-                onChange={() => setPreset('standard')}
-                style={{ marginRight: '0.5rem' }}
-              />
-              <strong>Standard Final Exam (~34–35 Questions • 35 mins)</strong>
-              <div className="muted" style={{ fontSize: '0.82rem', marginLeft: '1.35rem' }}>
-                12 Vocabulary + 15 Grammar / Error ID + 2 passages (7–8 questions), 34–35 total
-              </div>
-            </label>
-
-            <label
-              style={{
-                border: `2px solid ${preset === 'marathon' ? 'var(--primary)' : 'var(--border)'}`,
-                borderRadius: '10px',
-                padding: '0.75rem',
-                cursor: 'pointer',
-                background: preset === 'marathon' ? '#f8faff' : '#fff'
-              }}
-            >
-              <input
-                type="radio"
-                name="preset"
-                checked={preset === 'marathon'}
-                onChange={() => setPreset('marathon')}
-                style={{ marginRight: '0.5rem' }}
-              />
-              <strong>Full Marathon Exam (~45–46 Questions • 45 mins)</strong>
-              <div className="muted" style={{ fontSize: '0.82rem', marginLeft: '1.35rem' }}>
-                15 Vocabulary + 20 Grammar / Error ID + 3 passages (10–11 questions), 45–46 total
-              </div>
-            </label>
+          <p className="muted" style={{ fontSize: '0.82rem', margin: '0.4rem 0 0' }}>
+            2 đề ngẫu nhiên (mỗi lần một khác) + <strong>8 đề thi cố định</strong>: mọi người làm cùng một đề sẽ thấy đúng cùng một bộ câu hỏi.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', margin: '0.85rem 0 1rem', maxHeight: '23rem', overflowY: 'auto', paddingRight: '0.3rem' }}>
+            {EXAM_PRESETS.map((item) => {
+              const active = preset === item.id;
+              return (
+                <label
+                  key={item.id}
+                  style={{
+                    border: `2px solid ${active ? 'var(--primary)' : 'var(--border)'}`,
+                    borderRadius: '10px',
+                    padding: '0.6rem 0.75rem',
+                    cursor: 'pointer',
+                    background: active ? 'var(--primary-soft)' : 'var(--surface)'
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="preset"
+                    checked={active}
+                    onChange={() => setPreset(item.id)}
+                    style={{ marginRight: '0.5rem' }}
+                  />
+                  <strong>{item.label}</strong>
+                  <span className="pill" style={{ marginLeft: '0.45rem', fontSize: '0.68rem' }}>{item.tag}</span>
+                  <div className="muted" style={{ fontSize: '0.8rem', marginLeft: '1.35rem' }}>
+                    {item.description}
+                  </div>
+                </label>
+              );
+            })}
           </div>
 
           <button className="btn btn-primary" onClick={() => handleStart(preset)}>
-            <Play size={16} /> Start English Mock Exam
+            <Play size={16} /> Start {getExamPreset(preset).minutes}-minute exam
           </button>
           <div style={{ marginTop: '1rem' }}>
             <button className="btn btn-sm" onClick={() => setShowQuestionBank((value) => !value)}>
@@ -405,7 +561,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
 
         <div className="card">
           <div className="row" style={{ marginBottom: '0.6rem' }}>
-            <Trophy size={18} color="#d97706" />
+            <Trophy size={18} color="var(--warning)" />
             <h3 style={{ margin: 0 }}>Lịch sử điểm thi thử</h3>
           </div>
           {progress.mockHistory.length === 0 ? (
@@ -428,7 +584,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
                   }}
                 >
                   <span>
-                    <strong>{item.name}</strong> <span className="muted" style={{fontSize: "0.74rem"}}>{item.preset === "marathon" ? "Marathon" : "Standard"}{item.durationSec != null ? ` · ${Math.floor(item.durationSec / 60)} min` : ""}</span> • <span className="muted">{item.date}</span>
+                    <strong>{item.name}</strong> <span className="muted" style={{fontSize: "0.74rem"}}>{getExamPreset(item.preset).label}{item.durationSec != null ? ` · ${Math.floor(item.durationSec / 60)} min` : ""}</span> • <span className="muted">{item.date}</span>
                   </span>
                   <span className="pill pill-success">
                     {item.score}/{item.total} ({Math.round((item.score / item.total) * 100)}%)
@@ -496,14 +652,14 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
               marginTop: '1rem',
               padding: '0.9rem 1rem',
               borderRadius: '12px',
-              background: 'linear-gradient(135deg, #ecfdf5 0%, #eef2ff 100%)',
-              border: '1px solid #a7f3d0',
+              background: 'linear-gradient(135deg, var(--success-soft) 0%, var(--primary-soft) 100%)',
+              border: '1px solid var(--success)',
               display: 'flex',
               alignItems: 'center',
               gap: '0.75rem'
             }}
           >
-            <Award size={26} color="#059669" />
+            <Award size={26} color="var(--success)" />
             <div>
               <strong>
                 Final Score: {score} / {totalQuestions} (
@@ -528,7 +684,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
         <div className="row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
           {exam.allQuestions.map((q, index) => {
             const answered = answers[q.id] !== undefined;
-            return <button key={q.id} className={`btn btn-sm ${activeQuestionIndex === index ? 'btn-primary' : ''}`} title={`${q.part || q.badge || ''}${markedForReview[q.id] ? ' · Marked for review' : ''}`} onClick={() => goToQuestion(index)} style={{ minWidth: 38, padding: '0.3rem 0.55rem', background: activeQuestionIndex === index ? undefined : markedForReview[q.id] ? '#fff7ed' : answered ? '#ecfdf5' : '#fff', borderColor: markedForReview[q.id] ? '#fdba74' : answered ? '#86efac' : undefined }}>
+            return <button key={q.id} className={`btn btn-sm ${activeQuestionIndex === index ? 'btn-primary' : ''}`} title={`${q.part || q.badge || ''}${markedForReview[q.id] ? ' · Marked for review' : ''}`} onClick={() => goToQuestion(index)} style={{ minWidth: 38, padding: '0.3rem 0.55rem', background: activeQuestionIndex === index ? undefined : markedForReview[q.id] ? 'var(--warning-soft)' : answered ? 'var(--success-soft)' : 'var(--surface)', borderColor: markedForReview[q.id] ? 'var(--warning)' : answered ? 'var(--success)' : undefined }}>
               {index + 1}{markedForReview[q.id] ? ' ⚑' : ''}
             </button>;
           })}
@@ -566,7 +722,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
             {q.type === 'error' && getErrorSentenceParts(q) ? <>
               <p style={{ fontWeight: 600, margin: '0 0 0.35rem' }}>Identify the incorrect section in this sentence:</p>
               <p style={{ lineHeight: 2, fontSize: '1rem', margin: '0 0 0.7rem' }}>
-                {getErrorSentenceParts(q).map((part, partIndex) => part.index === undefined ? <span key={partIndex}>{part.text}</span> : <button key={partIndex} disabled={submitted} onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: part.index }))} style={{ border: 0, borderRadius: 5, padding: '0.1rem 0.2rem', font: 'inherit', cursor: submitted ? 'default' : 'pointer', background: submitted ? part.index === q.correctIndex ? '#bbf7d0' : part.index === chosen ? '#fecaca' : 'transparent' : chosen === part.index ? '#c7d2fe' : '#fef3c7' }}><sup style={{ fontWeight: 800 }}>{String.fromCharCode(65 + part.index)}</sup> {part.text}</button>)}
+                {getErrorSentenceParts(q).map((part, partIndex) => part.index === undefined ? <span key={partIndex}>{part.text}</span> : <button key={partIndex} disabled={submitted} onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: part.index }))} style={{ border: 0, borderRadius: 5, padding: '0.1rem 0.2rem', font: 'inherit', cursor: submitted ? 'default' : 'pointer', background: submitted ? part.index === q.correctIndex ? 'var(--success-soft)' : part.index === chosen ? 'var(--danger-soft)' : 'transparent' : chosen === part.index ? 'var(--primary-soft)' : 'var(--warning-soft)' }}><sup style={{ fontWeight: 800 }}>{String.fromCharCode(65 + part.index)}</sup> {part.text}</button>)}
               </p>
             </> : <p style={{ fontWeight: 600, margin: '0 0 0.7rem', whiteSpace: 'pre-line' }}>{q.question}</p>}
             {q.type !== 'error' && <div className="grid-2" style={{ gap: '0.55rem' }}>
@@ -594,7 +750,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
               })}
             </div>}
             {submitted && (
-              <p style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.85rem', color: '#334155' }}>
+              <p style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.85rem', color: 'var(--text)' }}>
                 <strong>Your answer:</strong> {chosen === undefined ? 'Unanswered' : `${String.fromCharCode(65 + chosen)}. ${q.options[chosen]}`} · <strong>Answer Key:</strong> {String.fromCharCode(65 + q.correctIndex)}.{' '}
                 {q.options[q.correctIndex]}
                 {showViNotes ? ` — ${q.explanation || 'No explanation supplied.'} (Unit ${q.unit || '—'}; ${q.type === 'error' ? 'Error identification' : q.category || 'Practice'})` : ''}
@@ -614,7 +770,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
 
         return (
           <div key={passage.id} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div className="card" style={{ background: '#fbfdff' }}>
+            <div className="card" style={{ background: 'var(--surface-alt)' }}>
               <span className="pill pill-warning" style={{ marginBottom: '0.5rem' }}>
                 Part 3: Reading Comprehension — Passage {pIdx + 1}
               </span>
@@ -664,7 +820,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
                     })}
                   </div>
                   {submitted && (
-                    <p style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.85rem', color: '#334155' }}>
+                    <p style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.85rem', color: 'var(--text)' }}>
                       <strong>Your answer:</strong> {chosen === undefined ? 'Unanswered' : `${String.fromCharCode(65 + chosen)}. ${q.options[chosen]}`} · <strong>Answer Key:</strong> {String.fromCharCode(65 + q.correctIndex)}.{' '}
                       {q.options[q.correctIndex]}
                       {showViNotes ? ` — ${q.explanation || 'No explanation supplied.'}` : ''}

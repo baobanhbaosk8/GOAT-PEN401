@@ -160,14 +160,14 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
 
         <div
           style={{
-            background: '#f8faff',
-            border: '1px solid #e0e7ff',
+            background: 'var(--surface-alt)',
+            border: '1px solid var(--primary-soft)',
             borderRadius: '12px',
             padding: '0.95rem 1rem'
           }}
         >
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-            <strong style={{ color: '#4338ca' }}>{currentPrompt.topic}</strong>
+            <strong style={{ color: 'var(--accent)' }}>{currentPrompt.topic}</strong>
             <div className="row">
               <button className="btn btn-sm" onClick={() => setShowIdeas((s) => !s)}>
                 <Lightbulb size={14} /> {showIdeas ? 'Ẩn gợi ý ý tưởng' : 'Gợi ý ý tưởng'}
@@ -183,8 +183,8 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
 
           {showIdeas && (
             <div className="grid-2" style={{ marginTop: '0.85rem' }}>
-              <div style={{ background: '#ecfdf5', padding: '0.75rem', borderRadius: '10px' }}>
-                <strong style={{ color: '#065f46', fontSize: '0.86rem' }}>
+              <div style={{ background: 'var(--success-soft)', padding: '0.75rem', borderRadius: '10px' }}>
+                <strong style={{ color: 'var(--success)', fontSize: '0.86rem' }}>
                   Ý gợi ý cho Đoạn 1 (Advantages):
                 </strong>
                 <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem', fontSize: '0.84rem' }}>
@@ -193,8 +193,8 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                   ))}
                 </ul>
               </div>
-              <div style={{ background: '#fff1f2', padding: '0.75rem', borderRadius: '10px' }}>
-                <strong style={{ color: '#9f1239', fontSize: '0.86rem' }}>
+              <div style={{ background: 'var(--danger-soft)', padding: '0.75rem', borderRadius: '10px' }}>
+                <strong style={{ color: 'var(--danger)', fontSize: '0.86rem' }}>
                   Ý gợi ý cho Đoạn 2 (Disadvantages):
                 </strong>
                 <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem', fontSize: '0.84rem' }}>
@@ -210,7 +210,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
             <div
               style={{
                 marginTop: '0.85rem',
-                background: '#fff',
+                background: 'var(--surface)',
                 border: '1px solid var(--border)',
                 borderRadius: '10px',
                 padding: '0.9rem'
@@ -364,16 +364,16 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                     : 'var(--surface-alt)',
                 color:
                   analysis.balanceStatus === 'balanced'
-                    ? '#065f46'
+                    ? 'var(--success)'
                     : analysis.balanceStatus === 'unbalanced'
-                    ? '#92400e'
+                    ? 'var(--warning)'
                     : 'var(--text-muted)'
               }}
             >
               <strong>Cân đối 2 đoạn:</strong> {analysis.balanceLabel}
             </div>
 
-            <div style={{ padding: '0.6rem 0.8rem', borderRadius: 10, marginBottom: '0.85rem', background: analysis.overallAtEnd ? 'var(--success-soft)' : 'var(--warning-soft)', color: analysis.overallAtEnd ? '#065f46' : '#92400e', fontSize: '0.84rem' }}>
+            <div style={{ padding: '0.6rem 0.8rem', borderRadius: 10, marginBottom: '0.85rem', background: analysis.overallAtEnd ? 'var(--success-soft)' : 'var(--warning-soft)', color: analysis.overallAtEnd ? 'var(--success)' : 'var(--warning)', fontSize: '0.84rem' }}>
               <strong>Overall sentence:</strong> {analysis.overallLabel}
             </div>
 
@@ -419,7 +419,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                   borderRadius: '8px',
                   background: 'var(--danger-soft)',
                   fontSize: '0.82rem',
-                  color: '#991b1b',
+                  color: 'var(--danger)',
                   marginBottom: '0.85rem'
                 }}
               >
@@ -451,7 +451,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
           </div>
 
           {/* 0-cost AI Grading */}
-          <div className="card" style={{ background: '#fbfdff' }}>
+          <div className="card" style={{ background: 'var(--surface-alt)' }}>
             <h3 style={{ margin: '0 0 0.4rem' }}>Chấm bài bằng AI (0 đồng)</h3>
             <p className="muted" style={{ fontSize: '0.83rem', margin: '0 0 0.75rem' }}>
               Chọn nhà cung cấp và model, rồi dùng API key của bạn để nhận góp ý trực tiếp. Bạn cũng có thể copy prompt để chấm bằng ứng dụng AI.
@@ -477,7 +477,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                     setAiModel(WRITING_AI_PROVIDERS[nextProvider].models[0]);
                     setAiError('');
                   }}
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginBottom: '0.6rem' }}
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '0.6rem' }}
                 >
                   {Object.entries(WRITING_AI_PROVIDERS).map(([id, provider]) => <option key={id} value={id}>{provider.label}</option>)}
                 </select>
@@ -487,7 +487,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                   value={aiModel}
                   onChange={(e) => setAiModel(e.target.value)}
                   placeholder="Chọn hoặc nhập model ID"
-                  style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginBottom: '0.6rem' }}
+                  style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '0.6rem' }}
                 />
                 <datalist id={`writing-models-${aiProvider}`}>
                   {WRITING_AI_PROVIDERS[aiProvider].models.map((model) => <option key={model} value={model} />)}
@@ -505,7 +505,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                     width: '100%',
                     padding: '0.5rem 0.75rem',
                     borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border)',
                     marginBottom: '0.55rem'
                   }}
                 />
@@ -529,7 +529,7 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                     style={{
                       marginTop: '0.75rem',
                       padding: '0.85rem',
-                      background: '#fff',
+                      background: 'var(--surface)',
                       border: '1px solid var(--border)',
                       borderRadius: '10px',
                       whiteSpace: 'pre-wrap',

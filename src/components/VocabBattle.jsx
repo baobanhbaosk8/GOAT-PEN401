@@ -257,7 +257,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
       </div>
 
       {battleMode === 'duel' && (
-        <div className="card" style={{ background: '#fbfdff' }}>
+        <div className="card" style={{ background: 'var(--surface-alt)' }}>
           {!duelActive && !duelFinished && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <div>
@@ -274,7 +274,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                     type="text"
                     value={p1Name}
                     onChange={(e) => setP1Name(e.target.value)}
-                    style={{ width: '100%', padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '0.25rem' }}
+                    style={{ width: '100%', padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid var(--border)', marginTop: '0.25rem' }}
                   />
                 </div>
                 <div>
@@ -283,7 +283,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                     type="text"
                     value={p2Name}
                     onChange={(e) => setP2Name(e.target.value)}
-                    style={{ width: '100%', padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '0.25rem' }}
+                    style={{ width: '100%', padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid var(--border)', marginTop: '0.25rem' }}
                   />
                 </div>
                 <div>
@@ -291,7 +291,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                   <select
                     value={questionCount}
                     onChange={(e) => setQuestionCount(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '0.25rem' }}
+                    style={{ width: '100%', padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid var(--border)', marginTop: '0.25rem' }}
                   >
                     <option value={10}>10 câu nhanh</option>
                     <option value={12}>12 câu chuẩn</option>
@@ -325,15 +325,15 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                 <span className="pill">{currentDuelQ.target.pos}</span>
                 <h2 style={{ fontSize: '2rem', margin: '0.4rem 0' }}>{currentDuelQ.target.word}</h2>
                 {roundNotice && (
-                  <p style={{ fontWeight: 700, color: '#4f46e5', margin: '0.35rem 0 0' }}>{roundNotice}</p>
+                  <p style={{ fontWeight: 700, color: 'var(--accent)', margin: '0.35rem 0 0' }}>{roundNotice}</p>
                 )}
               </div>
 
               <div className="grid-2">
                 {/* Player 1 Column */}
-                <div className="card" style={{ borderColor: '#c7d2fe', background: '#f8faff' }}>
+                <div className="card" style={{ borderColor: 'var(--primary)', background: 'var(--surface-alt)' }}>
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                    <strong style={{ color: '#4338ca' }}>{p1Name}</strong>
+                    <strong style={{ color: 'var(--accent)' }}>{p1Name}</strong>
                     <span className="muted" style={{ fontSize: '0.76rem' }}>Phím 1 – 4</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
@@ -351,9 +351,9 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                 </div>
 
                 {/* Player 2 Column */}
-                <div className="card" style={{ borderColor: '#a7f3d0', background: '#f0fdf4' }}>
+                <div className="card" style={{ borderColor: 'var(--success)', background: 'var(--success-soft)' }}>
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                    <strong style={{ color: '#047857' }}>{p2Name}</strong>
+                    <strong style={{ color: 'var(--success)' }}>{p2Name}</strong>
                     <span className="muted" style={{ fontSize: '0.76rem' }}>Phím 7, 8, 9, 0</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
@@ -378,7 +378,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
 
           {duelFinished && (
             <div style={{ textAlign: 'center', padding: '1.25rem 0' }}>
-              <Trophy size={42} color="#d97706" />
+              <Trophy size={42} color="var(--warning)" />
               <h2 style={{ marginTop: '0.5rem' }}>
                 {p1Score === p2Score
                   ? 'Hòa nhau kịch tính!'
@@ -402,7 +402,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
 
       {battleMode === 'room' && (
         <div className="grid-2">
-          <div className="card" style={{ background: '#fbfdff' }}>
+          <div className="card" style={{ background: 'var(--surface-alt)' }}>
             {!roomActive && !roomFinished && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div>
@@ -418,7 +418,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                     value={roomCode}
                     onChange={(e) => setRoomCode(e.target.value)}
                     placeholder="Nhập mã phòng..."
-                    style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 700 }}
+                    style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)', fontWeight: 700 }}
                   />
                   <button
                     className="btn btn-sm"
@@ -457,7 +457,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
 
             {roomFinished && (
               <div style={{ textAlign: 'center' }}>
-                <Trophy size={36} color="#059669" />
+                <Trophy size={36} color="var(--success)" />
                 <h3 style={{ marginTop: '0.4rem' }}>
                   Hoàn thành phòng {roomCode}: {roomScore}/150đ trong {roomElapsed} giây!
                 </h3>
@@ -468,7 +468,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                   style={{
                     padding: '0.55rem 0.75rem',
                     borderRadius: '8px',
-                    background: '#fff',
+                    background: 'var(--surface)',
                     border: '1px solid var(--border)',
                     fontFamily: 'monospace',
                     fontSize: '0.88rem',
@@ -517,7 +517,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                       justifyContent: 'space-between',
                       padding: '0.5rem 0.75rem',
                       borderRadius: '8px',
-                      background: idx === 0 ? '#fef3c7' : 'var(--surface-alt)',
+                      background: idx === 0 ? 'var(--warning-soft)' : 'var(--surface-alt)',
                       fontSize: '0.86rem',
                       fontWeight: idx === 0 ? 700 : 500
                     }}

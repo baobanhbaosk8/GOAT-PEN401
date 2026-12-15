@@ -35,7 +35,7 @@ export default function MistakeBank({ mistakeIds, onResolveMistake, onClearAll }
 
       {mistakeQuestions.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
-          <CheckCircle2 size={38} color="#059669" />
+          <CheckCircle2 size={38} color="var(--success)" />
           <h3 style={{ marginTop: '0.6rem' }}>Tuyệt vời! Bạn chưa có câu sai nào cần xử lý.</h3>
           <p className="muted" style={{ fontSize: '0.88rem' }}>
             Khi làm sai trong Grammar Lab hoặc bài practice, câu hỏi sẽ tự động được gom về đây.
@@ -55,10 +55,10 @@ export default function MistakeBank({ mistakeIds, onResolveMistake, onClearAll }
               <div
                 key={q.id}
                 style={{
-                  border: '1px solid #fecaca',
+                  border: '1px solid var(--danger)',
                   borderRadius: '12px',
                   padding: '1rem',
-                  background: '#fffafa'
+                  background: 'var(--danger-soft)'
                 }}
               >
                 <div className="row" style={{ marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
@@ -80,8 +80,8 @@ export default function MistakeBank({ mistakeIds, onResolveMistake, onClearAll }
                         flex: '1 1 260px',
                         padding: '0.55rem 0.7rem',
                         borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        background: '#fff'
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface)'
                       }}
                     />
                   </div>

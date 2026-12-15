@@ -144,10 +144,10 @@ export default function GrammarLab({
                   <div
                     key={u.id}
                     style={{
-                      border: '1px solid #e0e7ff',
+                      border: '1px solid var(--primary-soft)',
                       borderRadius: '12px',
                       padding: '0.9rem 1rem',
-                      background: '#f8faff'
+                      background: 'var(--surface-alt)'
                     }}
                   >
                     <div className="row" style={{ marginBottom: '0.4rem' }}>
@@ -159,13 +159,13 @@ export default function GrammarLab({
                         <div
                           key={i}
                           style={{
-                            background: '#fff',
+                            background: 'var(--surface)',
                             border: '1px solid var(--border)',
                             borderRadius: '10px',
                             padding: '0.7rem 0.85rem'
                           }}
                         >
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#4338ca' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--accent)' }}>
                             {note.pattern}
                           </div>
                           <div style={{ fontSize: '0.84rem', fontWeight: 600, margin: '0.2rem 0' }}>
@@ -174,7 +174,7 @@ export default function GrammarLab({
                           <div className="muted" style={{ fontSize: '0.82rem', fontStyle: 'italic' }}>
                             VD: {note.example}
                           </div>
-                          <div style={{ fontSize: '0.8rem', color: '#b45309', marginTop: '0.25rem' }}>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--warning)', marginTop: '0.25rem' }}>
                             Mẹo thi: {note.tip}
                           </div>
                         </div>
@@ -198,7 +198,7 @@ export default function GrammarLab({
                       border: '1px solid var(--border)',
                       borderRadius: '12px',
                       padding: '1rem',
-                      background: '#fff'
+                      background: 'var(--surface)'
                     }}
                   >
                     <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
@@ -249,9 +249,9 @@ export default function GrammarLab({
                         }}
                       >
                         {chosen === q.correctIndex ? (
-                          <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <CheckCircle2 size={18} color="var(--success)" style={{ flexShrink: 0, marginTop: '2px' }} />
                         ) : (
-                          <XCircle size={18} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <XCircle size={18} color="var(--danger)" style={{ flexShrink: 0, marginTop: '2px' }} />
                         )}
                         <div>
                           <strong>{chosen === q.correctIndex ? 'Chính xác!' : 'Chưa đúng (đã lưu vào Mistake Bank).'}</strong>{' '}
@@ -333,7 +333,7 @@ function LessonsBrowser({ selectedUnit, onChangeUnit, topics, progress, onOpenTo
                         border: '1px solid var(--border)',
                         borderRadius: '12px',
                         padding: '0.8rem 0.9rem',
-                        background: isDone ? '#f0fdf4' : '#fff',
+                        background: isDone ? 'var(--success-soft)' : 'var(--surface)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.4rem'
@@ -341,7 +341,7 @@ function LessonsBrowser({ selectedUnit, onChangeUnit, topics, progress, onOpenTo
                     >
                       <div className="row" style={{ justifyContent: 'space-between' }}>
                         <span className="pill">Topic {t.order}</span>
-                        {isDone && <CheckCircle2 size={16} color="#059669" />}
+                        {isDone && <CheckCircle2 size={16} color="var(--success)" />}
                       </div>
                       <strong style={{ fontSize: '0.94rem' }}>{t.title}</strong>
                       <span className="muted" style={{ fontSize: '0.78rem' }}>
