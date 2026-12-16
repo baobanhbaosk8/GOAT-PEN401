@@ -5,9 +5,11 @@ import {
   ChevronRight,
   Download,
   Flame,
+  Infinity as InfinityIcon,
   Keyboard,
   Plus,
   Search,
+  Square,
   Swords,
   Trash2,
   Volume2,
@@ -19,6 +21,36 @@ import { speakEnglish } from '../utils/speech';
 import { shuffleArray } from '../utils/random';
 import VocabBattle from './VocabBattle';
 import VocabTyping from './VocabTyping';
+
+const SPRINT_SETTINGS_KEY = 'connectivity3_sprint_settings_v1';
+const SPRINT_MIN_SECONDS = 5;
+const SPRINT_MAX_SECONDS = 3600;
+const SPRINT_PRESETS = [15, 30, 45, 60, 90, 120, 180];
+
+function loadSprintSettings() {
+  try {
+    const raw = localStorage.getItem(SPRINT_SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const duration =
+        Number.isFinite(parsed.duration) && parsed.duration > 0
+          ? Math.min(SPRINT_MAX_SECONDS, Math.max(SPRINT_MIN_SECONDS, Math.round(parsed.duration)))
+          : 60;
+      return { duration, endless: !!parsed.endless };
+    }
+  } catch {
+    // Ignore unreadable / unavailable storage
+  }
+  return { duration: 60, endless: false };
+}
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return minutes > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${seconds}s`;
+}
+
 
 export default function VocabLab({
   selectedUnit,
@@ -37,9 +69,17 @@ export default function VocabLab({
   const [categoryFilter, setCategoryFilter] = useState('all'); // all | vocab | phrase
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Word Sprint state (60s speed game)
+  // Word Sprint state (speed game, configurable duration or endless)
+  const [initialSprintSettings] = useState(loadSprintSettings);
+  const [sprintDuration, setSprintDuration] = useState(initialSprintSettings.duration);
+  const [sprintEndless, setSprintEndless] = useState(initialSprintSettings.endless);
+  const [sprintDurationInput, setSprintDurationInput] = useState(
+    String(initialSprintSettings.duration)
+  );
   const [sprintActive, setSprintActive] = useState(false);
-  const [sprintTime, setSprintTime] = useState(60);
+  const [sprintFinished, setSprintFinished] = useState(false);
+  const [sprintTime, setSprintTime] = useState(initialSprintSettings.duration);
+  const [sprintElapsed, setSprintElapsed] = useState(0); // for endless mode (count up)
   const [sprintScore, setSprintScore] = useState(0);
   const [sprintItem, setSprintItem] = useState(null);
   const [sprintOptions, setSprintOptions] = useState([]);
@@ -90,30 +130,113 @@ export default function VocabLab({
     const pool =
       selectedUnit === 'all' ? allVocab : allVocab.filter((w) => w.unit === selectedUnit);
     const source = pool.length >= 4 ? pool : allVocab;
-    const target = source[Math.floor(Math.random() * source.length)];
-    const distractors = shuffleArray(allVocab.filter((w) => w.id !== target.id)).slice(0, 3);
+    // Avoid repeating the same word twice in a row when possible.
+    const candidates = source.length > 1 ? source.filter((w) => w.id !== sprintItem?.id) : source;
+    const pickFrom = candidates.length ? candidates : source;
+    const target = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+    const distractorPool = allVocab.filter(
+      (w) => w.id !== target.id && w.meaningVi !== target.meaningVi
+    );
+    const usedMeanings = new Set([target.meaningVi]);
+    const distractors = shuffleArray(distractorPool)
+      .filter((w) => {
+        if (usedMeanings.has(w.meaningVi)) return false;
+        usedMeanings.add(w.meaningVi);
+        return true;
+      })
+      .slice(0, 3);
     const opts = shuffleArray([target, ...distractors]);
     setSprintItem(target);
     setSprintOptions(opts);
   };
 
+  // Persist the sprint settings so the user's choice survives reloads.
   useEffect(() => {
-    if (!sprintActive) return;
+    try {
+      localStorage.setItem(
+        SPRINT_SETTINGS_KEY,
+        JSON.stringify({ duration: sprintDuration, endless: sprintEndless })
+      );
+    } catch {
+      // Ignore storage quota errors safely
+    }
+  }, [sprintDuration, sprintEndless]);
+
+  // Countdown (fixed duration) or stopwatch (endless mode).
+  useEffect(() => {
+    if (!sprintActive) return undefined;
+    const timer = setInterval(() => {
+      setSprintElapsed((e) => e + 1);
+      if (!sprintEndless) {
+        setSprintTime((t) => Math.max(0, t - 1));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [sprintActive, sprintEndless]);
+
+  // Stop the round when the countdown reaches zero (never in endless mode).
+  useEffect(() => {
+    if (!sprintActive || sprintEndless) return;
     if (sprintTime <= 0) {
       setSprintActive(false);
+      setSprintFinished(true);
       onUpdateSprintBest(sprintScore);
-      return;
     }
-    const timer = setTimeout(() => setSprintTime((t) => t - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [sprintActive, sprintTime, sprintScore, onUpdateSprintBest]);
+  }, [sprintActive, sprintEndless, sprintTime, sprintScore, onUpdateSprintBest]);
 
   const startSprint = () => {
     setSprintScore(0);
-    setSprintTime(60);
+    setSprintElapsed(0);
+    setSprintTime(sprintEndless ? 0 : sprintDuration);
     setSprintFeedback(null);
+    setSprintItem(null);
+    setSprintFinished(false);
     setSprintActive(true);
     generateSprintQuestion();
+  };
+
+  const stopSprint = () => {
+    if (!sprintActive) return;
+    setSprintActive(false);
+    setSprintFinished(true);
+    onUpdateSprintBest(sprintScore);
+  };
+
+  const applySprintDuration = (seconds) => {
+    const safe = Math.min(SPRINT_MAX_SECONDS, Math.max(SPRINT_MIN_SECONDS, Math.round(seconds)));
+    setSprintEndless(false);
+    setSprintDuration(safe);
+    setSprintDurationInput(String(safe));
+    setSprintFinished(false);
+    if (!sprintActive) setSprintTime(safe);
+  };
+
+  const handleDurationInputChange = (event) => {
+    const raw = event.target.value;
+    setSprintDurationInput(raw);
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed >= SPRINT_MIN_SECONDS) {
+      const safe = Math.min(SPRINT_MAX_SECONDS, parsed);
+      setSprintEndless(false);
+      setSprintDuration(safe);
+      setSprintFinished(false);
+      if (!sprintActive) setSprintTime(safe);
+    }
+  };
+
+  const normalizeDurationInput = () => {
+    const parsed = Number.parseInt(sprintDurationInput, 10);
+    if (!Number.isFinite(parsed)) {
+      setSprintDurationInput(String(sprintDuration));
+      return;
+    }
+    applySprintDuration(parsed);
+  };
+
+  const changeSprintEndless = (endless) => {
+    setSprintEndless(endless);
+    setSprintFinished(false);
+    if (!sprintActive) setSprintTime(endless ? 0 : sprintDuration);
   };
 
   const handleSprintAnswer = (option) => {
@@ -226,7 +349,7 @@ export default function VocabLab({
               className={`btn btn-sm ${mode === 'sprint' ? 'btn-primary' : ''}`}
               onClick={() => setMode('sprint')}
             >
-              <Zap size={14} /> Word Sprint 60s
+              <Zap size={14} /> Word Sprint
             </button>
             <button
               className={`btn btn-sm ${mode === 'cloze' ? 'btn-primary' : ''}`}
@@ -446,27 +569,114 @@ export default function VocabLab({
 
         {mode === 'sprint' && (
           <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <div className="row" style={{ justifyContent: 'center', marginBottom: '1rem' }}>
+            <div
+              className="row"
+              style={{ justifyContent: 'center', marginBottom: '1rem', flexWrap: 'wrap' }}
+            >
               <span className="pill pill-primary">
                 <Flame size={14} /> Kỷ lục: {progress.bestSprintScore} điểm
               </span>
-              <span className="pill pill-warning">Thời gian: {sprintTime}s</span>
+              {sprintEndless ? (
+                <span className="pill pill-warning">
+                  <InfinityIcon size={14} /> Vô hạn • Đã chơi: {formatClock(sprintElapsed)}
+                </span>
+              ) : (
+                <span className="pill pill-warning">
+                  Còn lại: {formatClock(sprintTime)} / {formatClock(sprintDuration)}
+                </span>
+              )}
               <span className="pill pill-success">Điểm hiện tại: {sprintScore}</span>
             </div>
 
             {!sprintActive ? (
-              <div style={{ maxWidth: '480px', margin: '0 auto' }}>
-                <h3>Thử thách 60 giây (+10đ mỗi câu đúng, -5đ nếu sai)</h3>
+              <div style={{ maxWidth: '580px', margin: '0 auto' }}>
+                <h3>
+                  {sprintEndless
+                    ? 'Word Sprint không giới hạn thời gian'
+                    : `Thử thách ${sprintDuration} giây (+10đ mỗi câu đúng, -5đ nếu sai)`}
+                </h3>
                 <p className="muted" style={{ fontSize: '0.9rem' }}>
                   Rèn phản xạ nhận diện nghĩa từ vựng Connectivity 3 trước giờ vào phòng thi!
                 </p>
-                {sprintTime === 0 && (
-                  <p style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '1.1rem' }}>
-                    Hết giờ! Bạn đạt {sprintScore} điểm.
+                {sprintFinished && (
+                  <p style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '1.05rem' }}>
+                    {sprintEndless
+                      ? `Đã kết thúc sau ${formatClock(sprintElapsed)}! Bạn đạt ${sprintScore} điểm.`
+                      : `Hết giờ! Bạn đạt ${sprintScore} điểm.`}
                   </p>
                 )}
+
+                <div
+                  className="card"
+                  style={{
+                    background: 'var(--surface-alt)',
+                    textAlign: 'left',
+                    margin: '0 auto 1rem',
+                    maxWidth: '520px'
+                  }}
+                >
+                  <strong style={{ fontSize: '0.92rem' }}>⚙️ Cài đặt thời gian</strong>
+                  <p className="muted" style={{ fontSize: '0.82rem', margin: '0.3rem 0 0.6rem' }}>
+                    Chọn nhanh một mốc, hoặc tự nhập số giây (tối thiểu {SPRINT_MIN_SECONDS}s, tối
+                    đa {SPRINT_MAX_SECONDS}s), hoặc bật chế độ vô hạn để chơi đến khi bấm kết thúc.
+                  </p>
+                  <div
+                    className="row"
+                    style={{ flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.6rem' }}
+                  >
+                    {SPRINT_PRESETS.map((sec) => (
+                      <button
+                        key={sec}
+                        className={`btn btn-sm ${
+                          !sprintEndless && sprintDuration === sec ? 'btn-primary' : ''
+                        }`}
+                        onClick={() => applySprintDuration(sec)}
+                      >
+                        {sec % 60 === 0 ? `${sec / 60} phút` : `${sec}s`}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <label
+                      htmlFor="sprint-duration-input"
+                      style={{ fontSize: '0.85rem', fontWeight: 600 }}
+                    >
+                      Tùy chỉnh (giây):
+                    </label>
+                    <input
+                      id="sprint-duration-input"
+                      type="number"
+                      min={SPRINT_MIN_SECONDS}
+                      max={SPRINT_MAX_SECONDS}
+                      step="5"
+                      value={sprintEndless ? '' : sprintDurationInput}
+                      placeholder={sprintEndless ? 'Vô hạn' : '60'}
+                      onChange={handleDurationInputChange}
+                      onBlur={normalizeDurationInput}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          normalizeDurationInput();
+                        }
+                      }}
+                      style={{
+                        width: '110px',
+                        padding: '0.4rem 0.6rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border)'
+                      }}
+                    />
+                    <button
+                      className={`btn btn-sm ${sprintEndless ? 'btn-primary' : ''}`}
+                      onClick={() => changeSprintEndless(!sprintEndless)}
+                    >
+                      <InfinityIcon size={14} /> {sprintEndless ? 'Đang vô hạn' : 'Vô hạn thời gian'}
+                    </button>
+                  </div>
+                </div>
+
                 <button className="btn btn-primary" onClick={startSprint}>
-                  <Zap size={16} /> {sprintTime === 0 ? 'Chơi lại' : 'Bắt đầu ngay'}
+                  <Zap size={16} /> {sprintFinished ? 'Chơi lại' : 'Bắt đầu ngay'}
                 </button>
               </div>
             ) : (
@@ -499,6 +709,15 @@ export default function VocabLab({
                     >
                       {sprintFeedback.msg}
                     </p>
+                  )}
+                  {sprintEndless && (
+                    <button
+                      className="btn btn-sm btn-danger-outline"
+                      style={{ marginTop: '1rem' }}
+                      onClick={stopSprint}
+                    >
+                      <Square size={14} /> Kết thúc &amp; lưu điểm
+                    </button>
                   )}
                 </div>
               )
