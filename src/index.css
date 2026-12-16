@@ -237,6 +237,8 @@ button, input, select, textarea {
 }
 :root[data-theme='dark'] .model-topic { background: #312e81; color: #e0e7ff; }
 :root[data-theme='dark'] .model-idea { background: #14532d; color: #d1fae5; }
+:root[data-theme='dark'] .model-explain { background: #0c4a6e; color: #e0f2fe; }
+:root[data-theme='dark'] .model-effect { background: #831843; color: #fce7f3; }
 :root[data-theme='dark'] .model-example { background: #78350f; color: #fef3c7; }
 :root[data-theme='dark'] .model-overall { background: #4c1d95; color: #ede9fe; }
 
@@ -592,6 +594,18 @@ button, input, select, textarea {
 
 .model-idea {
   background: #ecfdf5;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+}
+
+.model-explain {
+  background: #e0f2fe;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+}
+
+.model-effect {
+  background: #ffe4e6;
   padding: 0.1rem 0.25rem;
   border-radius: 4px;
 }

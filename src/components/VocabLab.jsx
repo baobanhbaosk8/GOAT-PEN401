@@ -81,9 +81,14 @@ export default function VocabLab({
   const [sprintTime, setSprintTime] = useState(initialSprintSettings.duration);
   const [sprintElapsed, setSprintElapsed] = useState(0); // for endless mode (count up)
   const [sprintScore, setSprintScore] = useState(0);
+  const [sprintStats, setSprintStats] = useState({ correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
   const [sprintItem, setSprintItem] = useState(null);
   const [sprintOptions, setSprintOptions] = useState([]);
   const [sprintFeedback, setSprintFeedback] = useState(null);
+
+  const sprintAnswered = sprintStats.correct + sprintStats.wrong;
+  const sprintAccuracy =
+    sprintAnswered > 0 ? Math.round((sprintStats.correct / sprintAnswered) * 100) : 0;
 
   // Cloze state
   const [clozeIndex, setClozeIndex] = useState(0);
@@ -186,6 +191,7 @@ export default function VocabLab({
 
   const startSprint = () => {
     setSprintScore(0);
+    setSprintStats({ correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
     setSprintElapsed(0);
     setSprintTime(sprintEndless ? 0 : sprintDuration);
     setSprintFeedback(null);
@@ -242,10 +248,27 @@ export default function VocabLab({
   const handleSprintAnswer = (option) => {
     if (!sprintActive || !sprintItem) return;
     if (option.id === sprintItem.id) {
+      const nextStreak = sprintStats.streak + 1;
       setSprintScore((s) => s + 10);
-      setSprintFeedback({ ok: true, msg: `Chính xác! "${sprintItem.word}"` });
+      setSprintStats((prev) => {
+        const streak = prev.streak + 1;
+        return {
+          correct: prev.correct + 1,
+          wrong: prev.wrong,
+          streak,
+          bestStreak: Math.max(prev.bestStreak, streak)
+        };
+      });
+      setSprintFeedback({
+        ok: true,
+        msg:
+          nextStreak >= 2
+            ? `Chính xác! "${sprintItem.word}" — Chuỗi ${nextStreak} câu đúng liên tiếp 🔥`
+            : `Chính xác! "${sprintItem.word}"`
+      });
     } else {
       setSprintScore((s) => Math.max(0, s - 5));
+      setSprintStats((prev) => ({ ...prev, wrong: prev.wrong + 1, streak: 0 }));
       setSprintFeedback({ ok: false, msg: `Sai rồi! Đáp án đúng: ${sprintItem.meaningVi}` });
     }
     generateSprintQuestion();
@@ -585,7 +608,16 @@ export default function VocabLab({
                   Còn lại: {formatClock(sprintTime)} / {formatClock(sprintDuration)}
                 </span>
               )}
-              <span className="pill pill-success">Điểm hiện tại: {sprintScore}</span>
+              <span className="pill pill-success">Điểm: {sprintScore}</span>
+              <span className="pill pill-success">Đúng: {sprintStats.correct}</span>
+              <span className="pill pill-danger">Sai: {sprintStats.wrong}</span>
+              <span
+                className={`pill ${sprintStats.streak >= 3 ? 'pill-warning' : ''}`}
+                title={`Chuỗi đúng hiện tại: ${sprintStats.streak} · Dài nhất: ${sprintStats.bestStreak}`}
+              >
+                <Flame size={14} /> Chuỗi: {sprintStats.streak}
+                {sprintStats.bestStreak >= 2 ? ` · Cao nhất: ${sprintStats.bestStreak}` : ''}
+              </span>
             </div>
 
             {!sprintActive ? (
@@ -599,11 +631,22 @@ export default function VocabLab({
                   Rèn phản xạ nhận diện nghĩa từ vựng Connectivity 3 trước giờ vào phòng thi!
                 </p>
                 {sprintFinished && (
-                  <p style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '1.05rem' }}>
-                    {sprintEndless
-                      ? `Đã kết thúc sau ${formatClock(sprintElapsed)}! Bạn đạt ${sprintScore} điểm.`
-                      : `Hết giờ! Bạn đạt ${sprintScore} điểm.`}
-                  </p>
+                  <div style={{ marginBottom: '0.85rem' }}>
+                    <p style={{ fontWeight: 700, color: 'var(--accent)', fontSize: '1.05rem', margin: 0 }}>
+                      {sprintEndless
+                        ? `Đã kết thúc sau ${formatClock(sprintElapsed)}! Bạn đạt ${sprintScore} điểm.`
+                        : `Hết giờ! Bạn đạt ${sprintScore} điểm.`}
+                    </p>
+                    <p className="muted" style={{ margin: '0.3rem 0 0', fontSize: '0.9rem' }}>
+                      Đúng <strong style={{ color: 'var(--success)' }}>{sprintStats.correct}</strong> câu · Sai{' '}
+                      <strong style={{ color: 'var(--danger)' }}>{sprintStats.wrong}</strong> câu · Độ chính xác{' '}
+                      {sprintAccuracy}% · Chuỗi đúng dài nhất{' '}
+                      <strong>
+                        {sprintStats.bestStreak}
+                        {sprintStats.bestStreak >= 2 ? ' 🔥' : ''}
+                      </strong>
+                    </p>
+                  </div>
                 )}
 
                 <div

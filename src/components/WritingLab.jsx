@@ -228,12 +228,18 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                 </label>
               </div>
               {colorizeModel && (
-                <div className="row" style={{ marginBottom: '0.65rem', fontSize: '0.76rem' }}>
+                <div className="row" style={{ marginBottom: '0.35rem', fontSize: '0.76rem' }}>
                   <span className="model-topic">Topic Sentence</span>
-                  <span className="model-idea">Supporting Idea</span>
-                  <span className="model-example">Example / Illustration</span>
+                  <span className="model-idea">Idea</span>
+                  <span className="model-explain">Explanation</span>
+                  <span className="model-effect">Effect / Result</span>
+                  <span className="model-example">Example</span>
+                  <span className="model-overall">Overall</span>
                 </div>
               )}
+              <p className="muted" style={{ margin: '0 0 0.6rem', fontSize: '0.76rem' }}>
+                Mỗi ý trong bài mẫu đều đi đủ 4 bước: <strong>Idea → Explanation → Effect → Example</strong>. Đoạn 1 có 2 ý (Advantages), Đoạn 2 có 2 ý (Disadvantages) và kết bằng câu Overall.
+              </p>
               <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', lineHeight: 1.7 }}>
                 <strong>Paragraph 1 (Advantages): </strong>
                 {currentPrompt.model.p1.map((seg, i) => (
@@ -249,7 +255,9 @@ Required structure: exactly two paragraphs. Paragraph 1 must discuss exactly two
                     {seg.text}{' '}
                   </span>
                 ))}
-                <span className={colorizeModel ? 'model-overall' : ''}>Overall, although this topic has some drawbacks, its benefits can still be significant when people make informed choices.</span>
+                <span className={colorizeModel ? 'model-overall' : ''}>
+                  {currentPrompt.model.overall || 'Overall, although this topic has some drawbacks, its benefits can still be significant when people make informed choices.'}
+                </span>
               </p>
             </div>
           )}
