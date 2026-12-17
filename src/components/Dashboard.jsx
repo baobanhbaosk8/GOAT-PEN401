@@ -66,7 +66,7 @@ export default function Dashboard({
               <GraduationCap size={14} /> Pearson Connectivity Level 3 • CEFR B1
             </span>
             <h1 style={{ fontSize: '1.55rem' }}>
-              Chào {progress.studentName}! Sẵn sàng bứt phá kỳ thi Final tuần tới
+              Chào {progress.studentName || 'bạn'}! Sẵn sàng bứt phá kỳ thi Final tuần tới
             </h1>
             <p className="muted" style={{ margin: 0, maxWidth: '720px' }}>
               Lộ trình ôn tập 0 đồng bao trọn <strong>Unit 1 – Unit 10</strong>: Từ vựng phát âm chuẩn,

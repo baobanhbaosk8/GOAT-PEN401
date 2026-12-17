@@ -185,7 +185,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
       const myEntry = {
         id: `${Date.now()}-me`,
         room: roomCode,
-        name: playerName || 'Bạn học',
+        name: playerName || 'Người chơi',
         score: nextScore,
         time: roomElapsed
       };
@@ -199,7 +199,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
     }
   };
 
-  const myResultString = `${roomCode}|${playerName || 'Bạn học'}|${roomScore}|${roomElapsed}s`;
+  const myResultString = `${roomCode}|${playerName || 'Người chơi'}|${roomScore}|${roomElapsed}s`;
 
   const copyRoomCode = async (text) => {
     try {

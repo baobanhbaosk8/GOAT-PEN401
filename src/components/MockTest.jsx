@@ -4,6 +4,8 @@ import { GRAMMAR_QUESTIONS } from '../data/grammar';
 import { VOCABULARY_ITEMS } from '../data/vocabulary';
 import { READING_PASSAGES } from '../data/reading';
 import { MOCK_VOCAB_CONTEXTS, MOCK_VOCAB_DISTRACTORS } from '../data/mockVocabularyContexts';
+import { useQuizKeys, matchOptionKey } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
 
 const GENERIC_VOCAB_CONTEXT = /in unit\s+\d+|key term related to|understanding what is|people often .+ as part of|people choose to .+ when dealing with|these .+ are especially relevant|many people choose to|before making big changes|many students .+ topics related to/i;
 
@@ -315,6 +317,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
   });
   const [questionDraft, setQuestionDraft] = useState({ unit: '1', question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
   const [bankMessage, setBankMessage] = useState('');
+  const { keys, updateKey, resetKeys } = useQuizKeys();
 
   useEffect(() => {
     if (!started || submitted) return;
@@ -368,6 +371,29 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
     setActiveQuestionIndex(bounded);
     document.getElementById(`mock-question-${exam.allQuestions[bounded]?.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+
+  useEffect(() => {
+    if (!started || submitted) return undefined;
+    const handleKeyDown = (event) => {
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex < 0) return;
+      const q = exam.allQuestions[activeQuestionIndex];
+      if (!q || answers[q.id] !== undefined) return;
+      if (!Array.isArray(q.options) || optionIndex >= q.options.length) return;
+      event.preventDefault();
+      const nextAnswers = { ...answers, [q.id]: optionIndex };
+      setAnswers(nextAnswers);
+      const list = exam.allQuestions;
+      for (let i = activeQuestionIndex + 1; i < list.length; i += 1) {
+        if (nextAnswers[list[i].id] === undefined) {
+          goToQuestion(i);
+          break;
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
 
   const score = useMemo(() => {
     return exam.allQuestions.reduce(
@@ -618,7 +644,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
           <div>
             <h2 style={{ margin: 0 }}>Connectivity Level 3 — Final Practice Examination</h2>
             <span className="muted" style={{ fontSize: '0.85rem' }}>
-              Answered {answeredCount} / {totalQuestions} questions • Choose the best answer (A, B, C, or D).
+              Answered {answeredCount} / {totalQuestions} questions • Choose the best answer (A, B, C, or D) • Keys: {keys.map((k, i) => `${(k || '?').toUpperCase()}=${String.fromCharCode(65 + i)}`).join(' · ')}
             </span>
           </div>
           <div className="row">
@@ -786,7 +812,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
               const chosen = answers[q.id];
               const qNumber = baseNum + offset + qIdx + 1;
               return (
-                <div key={q.id} id={`mock-question-${q.id}`} className="card">
+                <div key={q.id} id={`mock-question-${q.id}`} className="card" style={!submitted && activeQuestionIndex === qNumber - 1 ? { borderColor: 'var(--primary)', boxShadow: '0 0 0 2px var(--primary-soft)' } : undefined}>
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
                     <span className="pill">{q.part}</span>
                     <span className="muted" style={{ fontSize: '0.8rem' }}>
@@ -832,6 +858,17 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
           </div>
         );
       })}
+
+      <QuizShortcutGuide
+        keys={keys}
+        onChangeKey={updateKey}
+        onResetKeys={resetKeys}
+        storageKey="connectivity3_mock_guide_hidden"
+        extraNotes={[
+          'Trong đề thi thử tất cả câu đều là trắc nghiệm: chọn đáp án và tự chuyển sang câu chưa làm tiếp theo.',
+          'Nhấn Enter hoặc dùng nút Previous / Next để di chuyển giữa các câu.'
+        ]}
+      />
     </div>
   );
 }

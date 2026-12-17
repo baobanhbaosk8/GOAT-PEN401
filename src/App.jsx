@@ -26,12 +26,14 @@ import MockTest from './components/MockTest';
 import TestCenter from './components/TestCenter';
 import MistakeBank from './components/MistakeBank';
 import CompetitionHub from './components/CompetitionHub';
+import NameGate from './components/NameGate';
 
 export default function App() {
   const initialRoomCode = new URLSearchParams(window.location.search).get('room') || '';
   const [tab, setTab] = useState(() => initialRoomCode ? 'competition' : 'dashboard');
   const [selectedUnit, setSelectedUnit] = useState('all');
   const [progress, setProgress] = useState(() => loadProgress());
+  const [needsName, setNeedsName] = useState(() => !String(progress.studentName || '').trim());
   const [grammarMode, setGrammarMode] = useState('quiz');
   const [darkMode, setDarkMode] = useState(() => {
     try { return localStorage.getItem('connectivity3-theme') === 'dark'; } catch { return false; }
@@ -221,6 +223,14 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {needsName && (
+        <NameGate
+          onSubmit={(name) => {
+            setProgress((prev) => ({ ...prev, studentName: name }));
+            setNeedsName(false);
+          }}
+        />
+      )}
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand" style={{ cursor: 'pointer' }} onClick={() => setTab('dashboard')}>
@@ -318,6 +328,7 @@ export default function App() {
               onClick={() => {
                 if (window.confirm('Bạn muốn xóa toàn bộ tiến độ lưu trên máy này?')) {
                   setProgress(resetProgress());
+                  setNeedsName(true);
                 }
               }}
             >

@@ -1,15 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   Award,
+  CheckCircle2,
   ChevronRight,
   Clock,
   RotateCcw,
   Target,
   Trophy
 } from 'lucide-react';
-import { GRAMMAR_TOPICS, TOPICS_BY_UNIT } from '../data/grammarCurriculum';
+import { GRAMMAR_TOPICS } from '../data/grammarCurriculum';
 import { pickBalancedQuestions, gradeAnswer } from '../utils/grammarEngine';
+import { useQuizKeys, matchOptionKey } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
+
+const isChoiceQuestion = (q) => q.type === 'mcq' || q.type === 'completion' || q.type === 'error';
+const isTypedQuestion = (q) => q.type === 'fill' || q.type === 'transform';
 
 const TEST_CONFIGS = [
   {
@@ -73,6 +78,13 @@ function correctText(q) {
   return q.options[q.correctIndex];
 }
 
+// Shared grading helper (also used by the result breakdown helpers below).
+function isAnswerCorrect(q, value) {
+  if (value === undefined || value === null || value === '') return false;
+  if (q.type === 'fill' || q.type === 'transform') return gradeAnswer(q, value);
+  return value === q.correctIndex;
+}
+
 export default function TestCenter({ progress, onSaveTestResult, onClearTestHistory }) {
   const [selectedConfig, setSelectedConfig] = useState(null);
   const [unitId, setUnitId] = useState(1);
@@ -83,6 +95,23 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
   const [durationSec, setDurationSec] = useState(0);
   const [startedAt, setStartedAt] = useState(null);
   const [showReview, setShowReview] = useState(true);
+  const [checkedIds, setCheckedIds] = useState({});
+  const [activeIndex, setActiveIndex] = useState(0);
+  const { keys, updateKey, resetKeys } = useQuizKeys();
+
+  const isCorrect = (q, value) => {
+    if (value === undefined || value === null || String(value).trim() === '') return false;
+    if (q.type === 'fill' || q.type === 'transform') {
+      return gradeAnswer(q, value);
+    }
+    return value === q.correctIndex;
+  };
+
+  const isLocked = (q) => {
+    if (!q) return false;
+    if (isTypedQuestion(q)) return Boolean(checkedIds[q.id]);
+    return answers[q.id] !== undefined;
+  };
 
   useEffect(() => {
     if (!exam || submitted) return;
@@ -99,6 +128,8 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
     setSelectedConfig(config);
     setExam(next);
     setAnswers({});
+    setCheckedIds({});
+    setActiveIndex(0);
     setSubmitted(false);
     setShowReview(true);
     setDurationSec(0);
@@ -115,7 +146,7 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
     const unitBreakdown = {};
     const topicBreakdown = {};
     exam.questions.forEach((q) => {
-      const correct = answers[q.id] !== undefined && isCorrect(q, answers[q.id]);
+      const correct = answers[q.id] !== undefined && answers[q.id] !== '' && isCorrect(q, answers[q.id]);
       unitBreakdown[q.unitId] = unitBreakdown[q.unitId] || { correct: 0, total: 0 };
       unitBreakdown[q.unitId].total += 1;
       if (correct) unitBreakdown[q.unitId].correct += 1;
@@ -139,21 +170,64 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
     if (onSaveTestResult) onSaveTestResult(entry);
   };
 
-  const isCorrect = (q, value) => {
-    if (value === undefined || value === null || value === '') return false;
-    if (q.type === 'fill' || q.type === 'transform') {
-      return gradeAnswer(q, value);
-    }
-    return value === q.correctIndex;
-  };
-
   const reset = () => {
     setExam(null);
     setSelectedConfig(null);
     setAnswers({});
+    setCheckedIds({});
+    setActiveIndex(0);
     setSubmitted(false);
     setShowReview(true);
   };
+
+  const scrollToQuestion = (index) => {
+    document.getElementById(`test-question-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  // Move to the next multiple-choice question that has not been answered yet.
+  const nextOpenChoiceIndex = (fromIndex, nextAnswers) => {
+    if (!exam) return fromIndex;
+    const list = exam.questions;
+    const isOpen = (q) => isChoiceQuestion(q) && nextAnswers[q.id] === undefined;
+    for (let i = fromIndex + 1; i < list.length; i += 1) {
+      if (isOpen(list[i])) return i;
+    }
+    for (let i = 0; i < fromIndex; i += 1) {
+      if (isOpen(list[i])) return i;
+    }
+    return fromIndex;
+  };
+
+  const chooseOption = (q, optIdx, qIndex) => {
+    if (submitted || isLocked(q)) return;
+    const nextAnswers = { ...answers, [q.id]: optIdx };
+    setAnswers(nextAnswers);
+    const nextIndex = nextOpenChoiceIndex(qIndex, nextAnswers);
+    setActiveIndex(nextIndex);
+    if (nextIndex !== qIndex) scrollToQuestion(nextIndex);
+  };
+
+  const checkTypedAnswer = (q) => {
+    if (submitted || isLocked(q)) return;
+    const value = String(answers[q.id] ?? '').trim();
+    if (!value) return;
+    setCheckedIds((prev) => ({ ...prev, [q.id]: true }));
+  };
+
+  useEffect(() => {
+    if (!exam || submitted) return undefined;
+    const handleKeyDown = (event) => {
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex < 0) return;
+      const q = exam.questions[activeIndex];
+      if (!q || isLocked(q) || !isChoiceQuestion(q)) return;
+      if (!Array.isArray(q.options) || optionIndex >= q.options.length) return;
+      event.preventDefault();
+      chooseOption(q, optionIndex, activeIndex);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
 
   if (!exam) {
     return <TestStartScreen unitId={unitId} setUnitId={setUnitId} onStart={start} progress={progress} onClearTestHistory={onClearTestHistory} />;
@@ -245,6 +319,10 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
+  const answeredCount = exam.questions.filter((q) => {
+    const value = answers[q.id];
+    return value !== undefined && value !== null && String(value).trim() !== '';
+  }).length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -254,7 +332,7 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
             <span className="pill pill-warning"><Clock size={14} /> {mins}:{secs}</span>
             <h2 style={{ margin: '0.45rem 0 0.15rem' }}>{exam.config.title}</h2>
             <p className="muted" style={{ margin: 0, fontSize: '0.86rem' }}>
-              Đã trả lời {Object.keys(answers).length}/{exam.questions.length} • Chọn đáp án đúng nhất
+              Đã trả lời {answeredCount}/{exam.questions.length} • Chọn đáp án đúng nhất • Phím tắt: {keys.map((k, i) => `${(k || '?').toUpperCase()}=${String.fromCharCode(65 + i)}`).join(' · ')}
             </p>
           </div>
           <button className="btn btn-primary" onClick={finishExam}>
@@ -266,16 +344,30 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
         {exam.questions.map((q, i) => {
           const chosen = answers[q.id];
-          const isAnswered = chosen !== undefined && chosen !== '';
-          const correct = isAnswered && isCorrect(q, chosen);
+          const typed = isTypedQuestion(q);
+          const hasText = typed && String(chosen ?? '').trim() !== '';
+          const locked = isLocked(q);
+          const correct = locked && isCorrect(q, chosen);
+          const isActive = !submitted && activeIndex === i;
           return (
-            <div key={q.id} className="card" style={{ background: 'var(--surface)' }}>
+            <div
+              key={q.id}
+              id={`test-question-${i}`}
+              className="card"
+              onClick={() => { if (!submitted) setActiveIndex(i); }}
+              style={{
+                background: 'var(--surface)',
+                borderColor: isActive ? 'var(--primary)' : undefined,
+                boxShadow: isActive ? '0 0 0 2px var(--primary-soft)' : undefined
+              }}
+            >
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
                 <div className="row">
                   <span className="pill pill-primary">Câu {i + 1}</span>
                   <span className="pill">Unit {q.unitId} • {q.topicTitle}</span>
+                  {isActive && !typed && <span className="pill pill-success">Đang chọn</span>}
                 </div>
-                {isAnswered && (
+                {locked && (
                   <span style={{ color: correct ? 'var(--success)' : 'var(--danger)', fontWeight: 700, fontSize: '0.82rem' }}>
                     {correct ? 'Đúng' : 'Sai'}
                   </span>
@@ -284,11 +376,11 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
 
               <p style={{ fontWeight: 600, margin: '0 0 0.7rem', whiteSpace: 'pre-line' }}>{q.question}</p>
 
-              {(q.type === 'mcq' || q.type === 'completion' || q.type === 'error') && (
+              {isChoiceQuestion(q) && (
                 <div className="grid-2" style={{ gap: '0.55rem' }}>
                   {q.options.map((opt, idx) => {
                     let cls = 'option-btn';
-                    if (isAnswered) {
+                    if (locked) {
                       if (idx === q.correctIndex) cls += ' correct';
                       else if (idx === chosen) cls += ' wrong';
                     }
@@ -296,40 +388,68 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
                       <button
                         key={idx}
                         className={cls}
-                        disabled={isAnswered}
-                        onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: idx }))}
+                        disabled={locked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          chooseOption(q, idx, i);
+                        }}
                       >
                         <strong>{String.fromCharCode(65 + idx)}.</strong>
                         <span>{opt}</span>
+                        <span className="pill" style={{ marginLeft: 'auto', fontSize: '0.68rem' }}>
+                          {(keys[idx] || '?').toUpperCase()}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {(q.type === 'fill' || q.type === 'transform') && (
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {typed && (
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
                   <input
-                    key={`${q.id}-${isAnswered ? 'done' : 'open'}`}
                     type="text"
-                    disabled={isAnswered}
+                    disabled={locked}
                     placeholder="Type your answer..."
-                    value={isAnswered ? String(answers[q.id] ?? '') : ''}
-                    onChange={(e) =>
-                      setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                    }
+                    value={String(answers[q.id] ?? '')}
+                    onClick={(e) => e.stopPropagation()}
+                    onFocus={() => setActiveIndex(i)}
+                    onChange={(e) => {
+                      if (locked) return;
+                      setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        checkTypedAnswer(q);
+                      }
+                    }}
                     style={{
                       flex: '1 1 260px',
                       padding: '0.55rem 0.7rem',
                       borderRadius: '8px',
                       border: '1px solid var(--border)',
-                      background: 'var(--surface)'
+                      background: locked ? 'var(--surface-alt)' : 'var(--surface)',
+                      color: 'var(--text)',
+                      font: 'inherit'
                     }}
                   />
+                  {!locked && (
+                    <button
+                      className="btn btn-primary btn-sm"
+                      disabled={!hasText}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        checkTypedAnswer(q);
+                      }}
+                    >
+                      <CheckCircle2 size={15} /> Kiểm tra đáp án
+                    </button>
+                  )}
                 </div>
               )}
 
-              {isAnswered && (
+              {locked && (
                 <div
                   style={{
                     marginTop: '0.6rem',
@@ -351,12 +471,23 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
 
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
         <span className="muted" style={{ fontSize: '0.85rem' }}>
-          Bạn có thể trả lời từng câu và xem kết quả ngay. Nhớ nộp bài khi hoàn tất.
+          Trắc nghiệm chấm ngay khi chọn đáp án; câu điền từ chỉ chấm sau khi bạn bấm “Kiểm tra đáp án”. Nhớ nộp bài khi hoàn tất.
         </span>
         <button className="btn btn-primary" onClick={finishExam}>
-          <Award size={16} /> Nộp bài & xem kết quả
+          <Award size={16} /> Nộp bài &amp; xem kết quả
         </button>
       </div>
+
+      <QuizShortcutGuide
+        keys={keys}
+        onChangeKey={updateKey}
+        onResetKeys={resetKeys}
+        storageKey="connectivity3_test_guide_hidden"
+        extraNotes={[
+          'Câu trắc nghiệm được chấm ngay khi bạn chọn; muốn tránh bấm nhầm, hãy xem lại phím tắt trước khi làm.',
+          'Bạn có thể bấm vào bất kỳ câu nào để đổi câu đang chọn cho bàn phím.'
+        ]}
+      />
     </div>
   );
 }
@@ -491,7 +622,7 @@ function breakdownUnits(questions, answers) {
   const map = {};
   questions.forEach((q) => {
     map[q.unitId] = map[q.unitId] || { correct: 0, total: 0 };
-    const ok = answers[q.id] !== undefined && isCorrect(q, answers[q.id]);
+    const ok = isAnswerCorrect(q, answers[q.id]);
     map[q.unitId].total += 1;
     if (ok) map[q.unitId].correct += 1;
   });
@@ -502,7 +633,7 @@ function breakdownTopics(questions, answers) {
   const map = {};
   questions.forEach((q) => {
     map[q.topicId] = map[q.topicId] || { correct: 0, total: 0, title: q.topicTitle };
-    const ok = answers[q.id] !== undefined && isCorrect(q, answers[q.id]);
+    const ok = isAnswerCorrect(q, answers[q.id]);
     map[q.topicId].total += 1;
     if (ok) map[q.topicId].correct += 1;
   });

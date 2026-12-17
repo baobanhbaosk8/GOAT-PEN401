@@ -1,7 +1,7 @@
 const STORAGE_KEY = 'connectivity3_prep_state_v1';
 
 const DEFAULT_STATE = {
-  studentName: 'Bạn học',
+  studentName: '',
   // Preserved Vocab / Reading / Writing / Mock fields
   knownVocabIds: [],
   reviewVocabIds: [],
@@ -31,7 +31,7 @@ export function loadProgress() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...DEFAULT_STATE,
       ...parsed,
       topicStats: parsed.topicStats || {},
@@ -43,8 +43,12 @@ export function loadProgress() {
       customReadingPassages: parsed.customReadingPassages || [],
       readingOverrides: parsed.readingOverrides || {}
     };
+    const savedName = String(merged.studentName || '').trim();
+    if (!savedName || savedName === 'Bạn học') merged.studentName = '';
+    else merged.studentName = savedName;
+    return merged;
   } catch {
-    return DEFAULT_STATE;
+    return { ...DEFAULT_STATE };
   }
 }
 
@@ -62,5 +66,5 @@ export function resetProgress() {
   } catch {
     // Ignore
   }
-  return DEFAULT_STATE;
+  return { ...DEFAULT_STATE };
 }
