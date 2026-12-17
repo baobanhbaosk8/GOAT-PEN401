@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { GRAMMAR_TOPICS } from '../data/grammarCurriculum';
 import { pickBalancedQuestions, gradeAnswer } from '../utils/grammarEngine';
-import { useQuizKeys, matchOptionKey } from '../utils/quizKeys';
+import { useQuizKeys, matchOptionKey, matchNavKey, formatKeyLabel } from '../utils/quizKeys';
 import QuizShortcutGuide from './QuizShortcutGuide';
 
 const isChoiceQuestion = (q) => q.type === 'mcq' || q.type === 'completion' || q.type === 'error';
@@ -97,7 +97,7 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
   const [showReview, setShowReview] = useState(true);
   const [checkedIds, setCheckedIds] = useState({});
   const [activeIndex, setActiveIndex] = useState(0);
-  const { keys, updateKey, resetKeys } = useQuizKeys();
+  const { keys, updateKey, resetKeys, navKeys, updateNavKey } = useQuizKeys();
 
   const isCorrect = (q, value) => {
     if (value === undefined || value === null || String(value).trim() === '') return false;
@@ -216,7 +216,18 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
 
   useEffect(() => {
     if (!exam || submitted) return undefined;
+    const moveTo = (targetIndex) => {
+      const bounded = Math.max(0, Math.min(exam.questions.length - 1, targetIndex));
+      setActiveIndex(bounded);
+      scrollToQuestion(bounded);
+    };
     const handleKeyDown = (event) => {
+      const nav = matchNavKey(event, navKeys);
+      if (nav) {
+        event.preventDefault();
+        moveTo(activeIndex + (nav === 'next' ? 1 : -1));
+        return;
+      }
       const optionIndex = matchOptionKey(event, keys);
       if (optionIndex < 0) return;
       const q = exam.questions[activeIndex];
@@ -482,6 +493,8 @@ export default function TestCenter({ progress, onSaveTestResult, onClearTestHist
         keys={keys}
         onChangeKey={updateKey}
         onResetKeys={resetKeys}
+        navKeys={navKeys}
+        onChangeNavKey={updateNavKey}
         storageKey="connectivity3_test_guide_hidden"
         extraNotes={[
           'Câu trắc nghiệm được chấm ngay khi bạn chọn; muốn tránh bấm nhầm, hãy xem lại phím tắt trước khi làm.',

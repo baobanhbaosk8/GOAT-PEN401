@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clipboard, Clock, LoaderCircle, Play, Trophy, Users } from 'lucide-react';
+import { useQuizKeys, matchOptionKey, matchNavKey, formatKeyLabel } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
 import {
   COMPETITION_CATEGORIES,
   buildCompetitionDeck,
@@ -95,6 +97,7 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '',
   const [attemptId, setAttemptId] = useState('');
   const [attemptRecord, setAttemptRecord] = useState(null);
   const autoJoinStarted = useRef(false);
+  const { keys, updateKey, resetKeys, navKeys, updateNavKey } = useQuizKeys();
 
   const activeCategory = COMPETITION_CATEGORIES.find((item) => item.id === room?.category);
   const currentQuestion = deck[currentIndex];
@@ -154,6 +157,37 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '',
     const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => window.clearInterval(id);
   }, [stage, startedAt]);
+
+  useEffect(() => {
+    if (stage !== 'challenge' || !room || room.category === 'writing' || !currentQuestion) return undefined;
+    const handleKeyDown = (event) => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      const nav = matchNavKey(event, navKeys);
+      if (nav) {
+        event.preventDefault();
+        setCurrentIndex((value) => Math.max(0, Math.min(deck.length - 1, value + (nav === 'next' ? 1 : -1))));
+        return;
+      }
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex >= 0) {
+        if (!Array.isArray(currentQuestion.choices) || optionIndex >= currentQuestion.choices.length) return;
+        event.preventDefault();
+        setAnswers((previous) => ({ ...previous, [currentIndex]: optionIndex }));
+        return;
+      }
+      if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        if (currentIndex < deck.length - 1) {
+          setCurrentIndex((value) => value + 1);
+        } else if (Object.keys(answers).length === deck.length) {
+          finishChoiceQuiz();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
 
   async function handleCreateRoom(overrides = {}) {
     if (!displayName.trim()) {
@@ -413,11 +447,13 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '',
         )}
 
         {stage === 'challenge' && room && (
+          <>
           <div className="card" style={{ background: 'var(--surface-alt)' }}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.8rem' }}>
               <span className="pill pill-primary">{activeCategory?.title || room.category}</span>
               <span className="pill"><Clock size={14} /> {formatTime(elapsed)}</span>
               {room.category !== 'writing' && <span className="pill">Câu {currentIndex + 1}/{deck.length}</span>}
+              {room.category !== 'writing' && <span className="pill">Phím: {keys.map((k, i) => `${formatKeyLabel(k)}=${String.fromCharCode(65 + i)}`).join(' · ')} · {formatKeyLabel(navKeys.prev)}/{formatKeyLabel(navKeys.next)} = Câu · Enter = Tiếp theo</span>}
             </div>
             {room.category === 'writing' && deck[0] ? (
               <div>
@@ -435,7 +471,7 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '',
                 {currentQuestion.context && <details style={{ marginBottom: '0.75rem' }}><summary>{currentQuestion.skill === 'reading' ? `Đọc đoạn: ${currentQuestion.passageTitle}` : 'Ngữ cảnh'}</summary><p style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>{currentQuestion.context}</p></details>}
                 <h2 style={{ fontSize: '1.1rem', whiteSpace: 'pre-line' }}>{currentQuestion.prompt}</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginTop: '0.85rem' }}>
-                  {currentQuestion.choices.map((choice, index) => <button className={`option-btn ${answers[currentIndex] === index ? 'selected' : ''}`} aria-pressed={answers[currentIndex] === index} key={`${currentQuestion.id}-${index}`} onClick={() => setAnswers((previous) => ({ ...previous, [currentIndex]: index }))}><strong>{String.fromCharCode(65 + index)}.</strong><span>{choice}</span></button>)}
+                  {currentQuestion.choices.map((choice, index) => <button className={`option-btn ${answers[currentIndex] === index ? 'selected' : ''}`} aria-pressed={answers[currentIndex] === index} key={`${currentQuestion.id}-${index}`} onClick={() => setAnswers((previous) => ({ ...previous, [currentIndex]: index }))}><strong>{String.fromCharCode(65 + index)}.</strong><span>{choice}</span><span className="pill" style={{ marginLeft: 'auto', fontSize: '0.68rem' }}>{(keys[index] || '?').toUpperCase()}</span></button>)}
                 </div>
                 <div className="row" style={{ justifyContent: 'space-between', marginTop: '1rem' }}>
                   <button className="btn" disabled={currentIndex === 0} onClick={() => setCurrentIndex((value) => Math.max(0, value - 1))}>Trước</button>
@@ -447,6 +483,21 @@ export default function CompetitionHub({ studentName = '', initialRoomCode = '',
               </div>
             ) : <p>Đang tải câu hỏi…</p>}
           </div>
+          {room.category !== 'writing' && (
+            <QuizShortcutGuide
+              keys={keys}
+              onChangeKey={updateKey}
+              onResetKeys={resetKeys}
+              navKeys={navKeys}
+              onChangeNavKey={updateNavKey}
+              storageKey="connectivity3_competition_guide_hidden"
+              extraNotes={[
+                'Trong phòng thi đấu: bấm phím chọn đáp án cho câu hiện tại, bấm Enter để sang câu tiếp theo; ở câu cuối, Enter để nộp bài khi đã trả lời đủ.',
+                'Dùng phím câu trước / câu sau để chuyển câu và chọn lại đáp án trước khi nộp.'
+              ]}
+            />
+          )}
+          </>
         )}
 
         {stage === 'result' && room && result && (

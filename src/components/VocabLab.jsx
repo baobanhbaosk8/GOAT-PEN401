@@ -19,8 +19,10 @@ import { CONNECTIVITY_UNITS } from '../data/units';
 import { VOCABULARY_ITEMS } from '../data/vocabulary';
 import { speakEnglish } from '../utils/speech';
 import { shuffleArray } from '../utils/random';
+import { useQuizKeys, matchOptionKey, formatKeyLabel } from '../utils/quizKeys';
 import VocabBattle from './VocabBattle';
 import VocabTyping from './VocabTyping';
+import QuizShortcutGuide from './QuizShortcutGuide';
 
 const SPRINT_SETTINGS_KEY = 'connectivity3_sprint_settings_v1';
 const SPRINT_MIN_SECONDS = 5;
@@ -85,6 +87,7 @@ export default function VocabLab({
   const [sprintItem, setSprintItem] = useState(null);
   const [sprintOptions, setSprintOptions] = useState([]);
   const [sprintFeedback, setSprintFeedback] = useState(null);
+  const { keys, updateKey, resetKeys } = useQuizKeys();
 
   const sprintAnswered = sprintStats.correct + sprintStats.wrong;
   const sprintAccuracy =
@@ -273,6 +276,20 @@ export default function VocabLab({
     }
     generateSprintQuestion();
   };
+
+  useEffect(() => {
+    if (mode !== 'sprint' || !sprintActive || !sprintOptions.length) return undefined;
+    const handleKeyDown = (event) => {
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex < 0) return;
+      const option = sprintOptions[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      handleSprintAnswer(option);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
 
   const renderClozeSentence = (item) => {
     const escaped = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -731,13 +748,16 @@ export default function VocabLab({
                     Chọn nghĩa tiếng Việt đúng nhất:
                   </p>
                   <div className="grid-2">
-                    {sprintOptions.map((opt) => (
+                    {sprintOptions.map((opt, optIdx) => (
                       <button
                         key={opt.id}
                         className="option-btn"
-                        style={{ justifyContent: 'center', textAlign: 'center', fontWeight: 600 }}
+                        style={{ justifyContent: 'center', textAlign: 'center', fontWeight: 600, position: 'relative' }}
                         onClick={() => handleSprintAnswer(opt)}
                       >
+                        <span className="pill" style={{ position: 'absolute', left: '0.55rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.68rem' }}>
+                          {formatKeyLabel(keys[optIdx])}
+                        </span>
                         {opt.meaningVi}
                       </button>
                     ))}
@@ -765,6 +785,17 @@ export default function VocabLab({
                 </div>
               )
             )}
+
+            <QuizShortcutGuide
+              keys={keys}
+              onChangeKey={updateKey}
+              onResetKeys={resetKeys}
+              storageKey="connectivity3_sprint_guide_hidden"
+              extraNotes={[
+                'Word Sprint: bấm phím tương ứng để chọn nghĩa đúng ngay, không cần bấm chuột.',
+                'Mỗi câu chỉ chọn một lần; chọn xong hệ thống tự chuyển sang từ tiếp theo.'
+              ]}
+            />
           </div>
         )}
 

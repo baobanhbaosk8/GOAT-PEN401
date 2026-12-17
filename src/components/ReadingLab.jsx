@@ -4,6 +4,8 @@ import { READING_PASSAGES } from '../data/reading';
 import { ADDITIONAL_READING_PASSAGES } from '../data/readingSupplemental';
 import { READING_SKILLS } from '../data/readingSkills';
 import { shuffleArray } from '../utils/random';
+import { useQuizKeys, matchOptionKey, matchNavKey, formatKeyLabel } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
 
 const SKILL_TYPES = ['Main Idea', 'Specific Information', 'Inference', 'Vocabulary in Context', 'Reference Words', 'True / False / Not Given', 'Paragraph Matching', "Author's Purpose"];
 const BASE_PASSAGES = [...READING_PASSAGES, ...ADDITIONAL_READING_PASSAGES];
@@ -24,13 +26,23 @@ function EvidencePassage({ passage, evidence }) {
   return <div className="passage-pane">{passage.paragraphs.map((paragraph) => <p className="passage-para" key={paragraph.id}>{sentenceParts(paragraph.text, paragraph.id, {}, evidence).map((part) => <span key={part.key} className={part.evidenceMatch ? 'highlight-evidence' : ''}>{part.sentence}</span>)}</p>)}</div>;
 }
 
-function QuestionCard({ question, index, selected, onSelect, submitted, onEvidence }) {
+function QuestionCard({ question, index, selected, onSelect, submitted, onEvidence, active = false, keys = [], onActivate }) {
   const isCorrect = selected === question.correctIndex;
   return (
-    <section id={`reading-question-${question.id}`} className="reading-question" style={{ border: '1px solid var(--border)', borderRadius: 12, padding: '0.85rem' }}>
+    <section
+      id={`reading-question-${question.id}`}
+      className="reading-question"
+      onClick={onActivate}
+      style={{
+        border: `1px solid ${active && !submitted ? 'var(--primary)' : 'var(--border)'}`,
+        boxShadow: active && !submitted ? '0 0 0 2px var(--primary-soft)' : undefined,
+        borderRadius: 12,
+        padding: '0.85rem'
+      }}
+    >
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
         <span className="pill">{index + 1}. {question.type || 'Reading'}</span>
-        <span className="row">{question.difficulty && <span className="pill">{question.difficulty}</span>}{submitted && <span style={{ color: isCorrect ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{isCorrect ? 'Correct' : 'Review'}</span>}</span>
+        <span className="row">{active && !submitted && <span className="pill pill-success">Đang chọn</span>}{question.difficulty && <span className="pill">{question.difficulty}</span>}{submitted && <span style={{ color: isCorrect ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{isCorrect ? 'Correct' : 'Review'}</span>}</span>
       </div>
       <p style={{ fontWeight: 600, margin: '0 0 0.65rem', whiteSpace: 'pre-line' }}>{question.question}</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -38,7 +50,7 @@ function QuestionCard({ question, index, selected, onSelect, submitted, onEviden
           let className = 'option-btn';
           if (submitted && optionIndex === question.correctIndex) className += ' correct';
           else if (submitted && optionIndex === selected) className += ' wrong';
-          return <button key={optionIndex} className={className} disabled={submitted} style={!submitted && selected === optionIndex ? { borderColor: 'var(--primary)', background: 'var(--primary-soft)' } : undefined} onClick={() => onSelect(optionIndex)}><strong>{String.fromCharCode(65 + optionIndex)}.</strong><span>{option}</span></button>;
+          return <button key={optionIndex} className={className} disabled={submitted} style={!submitted && selected === optionIndex ? { borderColor: 'var(--primary)', background: 'var(--primary-soft)' } : undefined} onClick={(event) => { event.stopPropagation(); onActivate?.(); onSelect(optionIndex); }}><strong>{String.fromCharCode(65 + optionIndex)}.</strong><span>{option}</span><span className="pill" style={{ marginLeft: 'auto', fontSize: '0.68rem' }}>{formatKeyLabel(keys[optionIndex])}</span></button>;
         })}
       </div>
       {submitted && (
@@ -84,6 +96,8 @@ export default function ReadingLab({ progress, onMarkReadingCompleted, onSaveRea
   const [managerText, setManagerText] = useState('');
   const [managerNotice, setManagerNotice] = useState('');
   const [editingPassageId, setEditingPassageId] = useState('');
+  const [activeQuestionId, setActiveQuestionId] = useState('');
+  const { keys, updateKey, resetKeys, navKeys, updateNavKey } = useQuizKeys();
 
   const passage = passages.find((item) => item.id === passageId) || passages[0];
   const history = progress.readingHistory || [];
@@ -206,6 +220,65 @@ export default function ReadingLab({ progress, onMarkReadingCompleted, onSaveRea
   const editPassage = (item) => { setEditingPassageId(item?.id || ''); setManagerText(JSON.stringify(item || { id: `custom-reading-${Date.now()}`, unit: 1, unitLabel: 'Unit 1 • Supplemental practice', title: '', topic: 'Education', level: 'B1 (supplemental)', sourceType: 'supplemental', recommendedMinutes: 7, paragraphs: [{ id: 'p1', text: '' }], questions: [] }, null, 2)); setManagerNotice(''); };
   const removeCustomPassage = (id) => onSaveCustomReadingPassages?.((progress.customReadingPassages || []).filter((item) => item.id !== id));
 
+  // Keyboard answering for every reading mode that shows multiple-choice questions.
+  const readingVisibleQuestions = mode === 'skills'
+    ? skillQuestions
+    : mode === 'timed'
+      ? (timedStarted && !timedSubmitted ? allTimedQuestions : [])
+      : mode === 'passages' ? passageQuestions : [];
+  const readingSubmitted = mode === 'passages'
+    ? submitted
+    : mode === 'skills'
+      ? skillSubmitted
+      : mode === 'timed' ? timedSubmitted : true;
+  const readingAnswerMap = mode === 'skills' ? skillAnswers : mode === 'timed' ? timedAnswers : answers;
+  const setReadingAnswer = (questionId, value) => {
+    if (mode === 'skills') setSkillAnswers((previous) => ({ ...previous, [questionId]: value }));
+    else if (mode === 'timed') setTimedAnswers((previous) => ({ ...previous, [questionId]: value }));
+    else setAnswers((previous) => ({ ...previous, [questionId]: value }));
+  };
+  const activeReadingIndex = (() => {
+    const currentIndex = readingVisibleQuestions.findIndex((item) => item.id === activeQuestionId);
+    if (currentIndex >= 0) return currentIndex;
+    const firstOpen = readingVisibleQuestions.findIndex((item) => readingAnswerMap[item.id] === undefined);
+    return firstOpen >= 0 ? firstOpen : 0;
+  })();
+  const activeReadingId = readingVisibleQuestions[activeReadingIndex]?.id || activeQuestionId;
+
+  useEffect(() => {
+    if (readingSubmitted || !readingVisibleQuestions.length) return undefined;
+    const moveTo = (index) => {
+      const bounded = Math.max(0, Math.min(readingVisibleQuestions.length - 1, index));
+      const target = readingVisibleQuestions[bounded];
+      setActiveQuestionId(target.id);
+      document.getElementById(`reading-question-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    const handleKeyDown = (event) => {
+      const nav = matchNavKey(event, navKeys);
+      if (nav) {
+        event.preventDefault();
+        moveTo(activeReadingIndex + (nav === 'next' ? 1 : -1));
+        return;
+      }
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex < 0) return;
+      const question = readingVisibleQuestions[activeReadingIndex];
+      if (!question || readingAnswerMap[question.id] !== undefined) return;
+      if (!Array.isArray(question.options) || optionIndex >= question.options.length) return;
+      event.preventDefault();
+      setReadingAnswer(question.id, optionIndex);
+      for (let i = activeReadingIndex + 1; i < readingVisibleQuestions.length; i += 1) {
+        const candidate = readingVisibleQuestions[i];
+        if (candidate.id !== question.id && readingAnswerMap[candidate.id] === undefined) {
+          moveTo(i);
+          break;
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
   return <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
     <div className="card">
       <div className="section-header" style={{ marginBottom: '0.75rem' }}>
@@ -248,16 +321,30 @@ export default function ReadingLab({ progress, onMarkReadingCompleted, onSaveRea
           <div className="row" style={{ justifyContent: 'space-between' }}><h3 style={{ margin: 0 }}>Questions ({passageQuestions.length})</h3><span className="pill pill-warning"><Clock size={14} />{formatTime(secondsLeft)}</span></div>
           <div className="row" style={{ flexWrap: 'wrap' }}><button className="btn btn-sm" onClick={startPassageTimer}>{timerRunning ? 'Pause timer' : 'Start timer'}</button><button className={`btn btn-sm ${highlightMode ? 'btn-primary' : ''}`} onClick={() => setHighlightMode((value) => !value)}><Highlighter size={14} /> Highlight</button></div>
           <div className="unit-chips">{passageQuestions.map((question, index) => <button key={question.id} className="unit-chip" onClick={() => document.getElementById(`reading-question-${question.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{index + 1}{answers[question.id] !== undefined ? ' ✓' : ''}</button>)}</div>
-          {passageQuestions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} selected={answers[question.id]} onSelect={(value) => setAnswers((previous) => ({ ...previous, [question.id]: value }))} submitted={submitted} onEvidence={setActiveEvidence} />)}
+          {passageQuestions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} selected={answers[question.id]} onSelect={(value) => setAnswers((previous) => ({ ...previous, [question.id]: value }))} submitted={submitted} onEvidence={setActiveEvidence} active={!submitted && activeReadingId === question.id} keys={keys} onActivate={() => setActiveQuestionId(question.id)} />)}
           {!submitted ? <button className="btn btn-primary" onClick={submitPassage}>Submit answers</button> : <div className="card"><h3>Result: {passageScore}/{passageQuestions.length} ({accuracy(passageScore, passageQuestions.length)}%)</h3><p>Time spent: {formatTime(startedAt ? Math.max(0, Math.round((Date.now() - startedAt) / 1000)) : 0)}</p><button className="btn" onClick={() => resetPassage(passage)}><RotateCcw size={14} /> Try again</button></div>}
         </div>
       </div>
     </>}
 
-    {mode === 'skills' && <div className="card"><h3>Practice by question type</h3><p className="muted">Original supplemental exercises increase from easy to hard and use the passages above as evidence.</p><div className="row" style={{ flexWrap: 'wrap' }}>{SKILL_TYPES.map((type) => <button key={type} className={`btn btn-sm ${skillType === type ? 'btn-primary' : ''}`} onClick={() => { setSkillType(type); startSkillPractice(); }}>{type}</button>)}</div><div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1rem' }}>{skillQuestions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} selected={skillAnswers[question.id]} onSelect={(value) => setSkillAnswers((previous) => ({ ...previous, [question.id]: value }))} submitted={skillSubmitted} onEvidence={(evidence) => { const item = passages.find((p) => p.id === question.passageId); if (item) { resetPassage(item); setActiveEvidence(evidence); setMode('passages'); } }} />)}</div>{!skillSubmitted ? <button className="btn btn-primary" style={{ marginTop: '0.8rem' }} onClick={submitSkills}>Check answers</button> : <div className="row" style={{ marginTop: '0.8rem' }}><span className="pill pill-success">Score {skillQuestions.filter((q) => skillAnswers[q.id] === q.correctIndex).length}/{skillQuestions.length}</span><button className="btn btn-sm" onClick={recordSkillResult}>Save result</button><button className="btn btn-sm" onClick={startSkillPractice}>Try again</button></div>}</div>}
+    {mode === 'skills' && <div className="card"><h3>Practice by question type</h3><p className="muted">Original supplemental exercises increase from easy to hard and use the passages above as evidence.</p><div className="row" style={{ flexWrap: 'wrap' }}>{SKILL_TYPES.map((type) => <button key={type} className={`btn btn-sm ${skillType === type ? 'btn-primary' : ''}`} onClick={() => { setSkillType(type); startSkillPractice(); }}>{type}</button>)}</div><div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1rem' }}>{skillQuestions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} selected={skillAnswers[question.id]} onSelect={(value) => setSkillAnswers((previous) => ({ ...previous, [question.id]: value }))} submitted={skillSubmitted} active={!skillSubmitted && activeReadingId === question.id} keys={keys} onActivate={() => setActiveQuestionId(question.id)} onEvidence={(evidence) => { const item = passages.find((p) => p.id === question.passageId); if (item) { resetPassage(item); setActiveEvidence(evidence); setMode('passages'); } }} />)}</div>{!skillSubmitted ? <button className="btn btn-primary" style={{ marginTop: '0.8rem' }} onClick={submitSkills}>Check answers</button> : <div className="row" style={{ marginTop: '0.8rem' }}><span className="pill pill-success">Score {skillQuestions.filter((q) => skillAnswers[q.id] === q.correctIndex).length}/{skillQuestions.length}</span><button className="btn btn-sm" onClick={recordSkillResult}>Save result</button><button className="btn btn-sm" onClick={startSkillPractice}>Try again</button></div>}</div>}
 
-    {mode === 'timed' && <div className="card"><h3>Timed Reading Test</h3><p className="muted">Standard: 2 passages / 18 minutes. Marathon: 3 passages / 27 minutes. Each test uses available passages; all are labeled as supplemental practice or textbook material.</p>{!timedStarted && !timedSubmitted && <div className="row"><select value={timedCount} onChange={(event) => setTimedCount(Number(event.target.value))}><option value={2}>Standard — 2 passages, 18 minutes</option><option value={3} disabled={passages.length < 3}>Marathon — 3 passages, 27 minutes</option></select><button className="btn btn-primary" onClick={startTimedTest}>Start timed test</button></div>}{timedStarted && <div><div className="pill pill-warning"><Clock size={14} /> {formatTime(timedSeconds)} remaining</div>{timedPassages.map((item) => <div key={item.id} style={{ marginTop: '1rem' }}><h4>{item.title} <small className="muted">{item.sourceType === 'textbook' ? 'Textbook' : 'Supplemental practice'}</small></h4><p>{item.paragraphs.map((part) => part.text).join(' ')}</p>{item.questions.map((question, index) => <QuestionCard key={question.id} question={{ ...question, passageTitle: item.title }} index={index} selected={timedAnswers[question.id]} onSelect={(value) => setTimedAnswers((previous) => ({ ...previous, [question.id]: value }))} submitted={false} onEvidence={setActiveEvidence} />)}</div>)}<button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={submitTimedTest}>Submit timed test</button></div>}{timedSubmitted && <div><h3>Result: {allTimedQuestions.filter((q) => timedAnswers[q.id] === q.correctIndex).length}/{allTimedQuestions.length} ({accuracy(allTimedQuestions.filter((q) => timedAnswers[q.id] === q.correctIndex).length, allTimedQuestions.length)}%)</h3><p>Time used: {formatTime((timedCount === 2 ? 18 * 60 : 27 * 60) - timedSeconds)}</p>{timedPassages.map((item) => <div key={item.id}><h4>{item.title}</h4><EvidencePassage passage={item} evidence={activeEvidence} />{item.questions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} selected={timedAnswers[question.id]} onSelect={() => {}} submitted onEvidence={setActiveEvidence} />)}</div>)}<button className="btn" onClick={() => { setTimedSubmitted(false); setTimedStarted(false); }}>New test</button></div>}</div>}
+    {mode === 'timed' && <div className="card"><h3>Timed Reading Test</h3><p className="muted">Standard: 2 passages / 18 minutes. Marathon: 3 passages / 27 minutes. Each test uses available passages; all are labeled as supplemental practice or textbook material.</p>{!timedStarted && !timedSubmitted && <div className="row"><select value={timedCount} onChange={(event) => setTimedCount(Number(event.target.value))}><option value={2}>Standard — 2 passages, 18 minutes</option><option value={3} disabled={passages.length < 3}>Marathon — 3 passages, 27 minutes</option></select><button className="btn btn-primary" onClick={startTimedTest}>Start timed test</button></div>}{timedStarted && <div><div className="pill pill-warning"><Clock size={14} /> {formatTime(timedSeconds)} remaining</div>{timedPassages.map((item) => <div key={item.id} style={{ marginTop: '1rem' }}><h4>{item.title} <small className="muted">{item.sourceType === 'textbook' ? 'Textbook' : 'Supplemental practice'}</small></h4><p>{item.paragraphs.map((part) => part.text).join(' ')}</p>{item.questions.map((question, index) => <QuestionCard key={question.id} question={{ ...question, passageTitle: item.title }} index={index} selected={timedAnswers[question.id]} onSelect={(value) => setTimedAnswers((previous) => ({ ...previous, [question.id]: value }))} submitted={false} active={activeReadingId === question.id} keys={keys} onActivate={() => setActiveQuestionId(question.id)} onEvidence={setActiveEvidence} />)}</div>)}<button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={submitTimedTest}>Submit timed test</button></div>}{timedSubmitted && <div><h3>Result: {allTimedQuestions.filter((q) => timedAnswers[q.id] === q.correctIndex).length}/{allTimedQuestions.length} ({accuracy(allTimedQuestions.filter((q) => timedAnswers[q.id] === q.correctIndex).length, allTimedQuestions.length)}%)</h3><p>Time used: {formatTime((timedCount === 2 ? 18 * 60 : 27 * 60) - timedSeconds)}</p>{timedPassages.map((item) => <div key={item.id}><h4>{item.title}</h4><EvidencePassage passage={item} evidence={activeEvidence} />{item.questions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} selected={timedAnswers[question.id]} onSelect={() => {}} submitted onEvidence={setActiveEvidence} />)}</div>)}<button className="btn" onClick={() => { setTimedSubmitted(false); setTimedStarted(false); }}>New test</button></div>}</div>}
 
     {mode === 'manage' && <div className="card"><h3>Reading Content Library</h3><p className="muted">Add or edit passages and questions as JSON. Imported and newly written materials are marked supplemental by default; mark a passage “textbook” only when you have verified its source.</p><div className="row" style={{ flexWrap: 'wrap', marginBottom: '0.75rem' }}><select value={editingPassageId} onChange={(event) => { const item = passages.find((passageItem) => passageItem.id === event.target.value); if (item) editPassage(item); else { setEditingPassageId(''); setManagerText(''); } }}><option value="">Choose a passage to edit…</option>{passages.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select><button className="btn btn-sm" onClick={() => editPassage(null)}>New passage</button><button className="btn btn-sm" onClick={exportPassages}><Download size={14} /> Export custom materials</button><label className="btn btn-sm"><FileUp size={14} /> Import JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onload = () => setManagerText(String(reader.result)); reader.readAsText(file); } }} /></label></div><textarea className="essay-textarea" style={{ minHeight: 280 }} value={managerText} onChange={(event) => setManagerText(event.target.value)} placeholder="Paste passage JSON here, or start a new passage."/><div className="row" style={{ marginTop: '0.7rem' }}><button className="btn btn-primary" onClick={importPassages}>Save / import passage JSON</button>{(progress.customReadingPassages || []).some((item) => item.id === editingPassageId) && <button className="btn btn-danger-outline" onClick={() => { removeCustomPassage(editingPassageId); setEditingPassageId(''); setManagerText(''); }}>Delete custom passage</button>}</div>{managerNotice && <p role="status" className="muted">{managerNotice}</p>}<h4>Materials by source</h4>{passages.map((item) => <div key={item.id} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--border)', padding: '0.5rem 0' }}><span>{item.title} <small className="muted">Unit {item.unit} • {item.level}</small></span><div className="row"><span className="pill">{item.sourceType === 'textbook' ? 'Textbook' : 'Supplemental practice'}</span><button className="btn btn-sm" onClick={() => editPassage(item)}>Edit</button></div></div>)}</div>}
+    {(mode === 'passages' || mode === 'skills' || mode === 'timed') && (
+      <QuizShortcutGuide
+        keys={keys}
+        onChangeKey={updateKey}
+        onResetKeys={resetKeys}
+        navKeys={navKeys}
+        onChangeNavKey={updateNavKey}
+        storageKey="connectivity3_reading_guide_hidden"
+        extraNotes={[
+          'Đọc hiểu: câu đang chọn có viền sáng; bấm phím đáp án để chọn, hệ thống tự chuyển sang câu chưa trả lời tiếp theo.',
+          'Dùng phím câu trước / câu sau để nhảy giữa các câu trong bài đang làm.'
+        ]}
+      />
+    )}
   </div>;
 }

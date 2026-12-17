@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Lightbulb, RotateCcw, XCircle, BookOpen, GraduationCap, Play, ArrowRight } from 'lucide-react';
 import { CONNECTIVITY_UNITS } from '../data/units';
 import { GRAMMAR_QUESTIONS } from '../data/grammar';
 import { GRAMMAR_TOPICS, TOPICS_BY_UNIT } from '../data/grammarCurriculum';
+import { useQuizKeys, matchOptionKey, matchNavKey, formatKeyLabel } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
 import LessonViewer from './LessonViewer';
 
 export default function GrammarLab({
@@ -23,6 +25,8 @@ export default function GrammarLab({
   const [selectedTopicId, setSelectedTopicId] = useState(null);
   const [answers, setAnswers] = useState({});
   const [showCheatSheet, setShowCheatSheet] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const { keys, updateKey, resetKeys, navKeys, updateNavKey } = useQuizKeys();
 
   const visibleUnits = useMemo(() => {
     return selectedUnit === 'all'
@@ -48,11 +52,58 @@ export default function GrammarLab({
     [selectedTopicId]
   );
 
-  const handleSelect = (q, idx) => {
+  const handleSelect = (q, idx, qIndex) => {
     if (answers[q.id] !== undefined) return;
-    setAnswers((prev) => ({ ...prev, [q.id]: idx }));
+    const nextAnswers = { ...answers, [q.id]: idx };
+    setAnswers(nextAnswers);
     onRecordGrammarAnswer(q.id, idx === q.correctIndex);
+    let nextIndex = qIndex;
+    for (let i = qIndex + 1; i < questions.length; i += 1) {
+      if (nextAnswers[questions[i].id] === undefined) { nextIndex = i; break; }
+    }
+    if (nextIndex === qIndex) {
+      for (let i = 0; i < qIndex; i += 1) {
+        if (nextAnswers[questions[i].id] === undefined) { nextIndex = i; break; }
+      }
+    }
+    setActiveIndex(nextIndex);
+    if (nextIndex !== qIndex) {
+      document.getElementById(`grammar-question-${questions[nextIndex].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
+
+  useEffect(() => {
+    const firstOpen = questions.findIndex((q) => answers[q.id] === undefined);
+    setActiveIndex(firstOpen >= 0 ? firstOpen : 0);
+    // Only re-anchor the cursor when the unit filter changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedUnit]);
+
+  useEffect(() => {
+    if (mode !== 'quiz' || selectedTopic) return undefined;
+    const moveTo = (index) => {
+      const bounded = Math.max(0, Math.min(questions.length - 1, index));
+      setActiveIndex(bounded);
+      document.getElementById(`grammar-question-${questions[bounded].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    const handleKeyDown = (event) => {
+      const nav = matchNavKey(event, navKeys);
+      if (nav) {
+        event.preventDefault();
+        moveTo(activeIndex + (nav === 'next' ? 1 : -1));
+        return;
+      }
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex < 0) return;
+      const q = questions[activeIndex];
+      if (!q || answers[q.id] !== undefined) return;
+      if (!Array.isArray(q.options) || optionIndex >= q.options.length) return;
+      event.preventDefault();
+      handleSelect(q, optionIndex, activeIndex);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
 
   const handleTopicFinish = (result) => {
     if (onUpdateTopic) onUpdateTopic(selectedTopicId, result);
@@ -194,18 +245,22 @@ export default function GrammarLab({
                 return (
                   <div
                     key={q.id}
+                    id={`grammar-question-${q.id}`}
+                    onClick={() => { if (!isAnswered) setActiveIndex(qIdx); }}
                     style={{
-                      border: '1px solid var(--border)',
+                      border: `1px solid ${!isAnswered && activeIndex === qIdx ? 'var(--primary)' : 'var(--border)'}`,
+                      boxShadow: !isAnswered && activeIndex === qIdx ? '0 0 0 2px var(--primary-soft)' : undefined,
                       borderRadius: '12px',
                       padding: '1rem',
                       background: 'var(--surface)'
                     }}
                   >
-                    <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                    <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.35rem' }}>
                       <div className="row">
                         <span className="pill pill-primary">Unit {q.unit}</span>
                         <span className="pill">{q.type === 'error' ? 'Tìm lỗi sai' : 'Trắc nghiệm'}</span>
                         {isSolvedBefore && <span className="pill pill-success">Đã vượt qua</span>}
+                        {!isAnswered && activeIndex === qIdx && <span className="pill pill-success">Đang chọn</span>}
                       </div>
                       <span className="muted" style={{ fontSize: '0.8rem' }}>Câu {qIdx + 1}</span>
                     </div>
@@ -226,10 +281,16 @@ export default function GrammarLab({
                             key={idx}
                             className={cls}
                             disabled={isAnswered}
-                            onClick={() => handleSelect(q, idx)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelect(q, idx, qIdx);
+                            }}
                           >
                             <strong style={{ minWidth: '20px' }}>{String.fromCharCode(65 + idx)}.</strong>
                             <span>{opt}</span>
+                            <span className="pill" style={{ marginLeft: 'auto', fontSize: '0.68rem' }}>
+                              {formatKeyLabel(keys[idx])}
+                            </span>
                           </button>
                         );
                       })}
@@ -263,6 +324,19 @@ export default function GrammarLab({
                 );
               })}
             </div>
+
+            <QuizShortcutGuide
+              keys={keys}
+              onChangeKey={updateKey}
+              onResetKeys={resetKeys}
+              navKeys={navKeys}
+              onChangeNavKey={updateNavKey}
+              storageKey="connectivity3_grammar_guide_hidden"
+              extraNotes={[
+                'Bấm phím để chọn đáp án cho câu đang chọn (câu có viền sáng), sau đó tự chuyển sang câu chưa làm tiếp theo.',
+                `Dùng ${formatKeyLabel(navKeys.prev)} / ${formatKeyLabel(navKeys.next)} để chuyển câu trước / câu sau.`
+              ]}
+            />
           </>
         )}
       </div>

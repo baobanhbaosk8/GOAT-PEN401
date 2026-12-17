@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Play, RotateCcw, Swords, Trophy, Users } from 'lucide-react';
+import { useQuizKeys, matchOptionKey, formatKeyLabel } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
 
 function hashSeed(str) {
   let h = 2166136261 >>> 0;
@@ -73,6 +75,7 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
   const [copiedRoomResult, setCopiedRoomResult] = useState(false);
   const [boardInput, setBoardInput] = useState('');
   const [leaderboard, setLeaderboard] = useState([]);
+  const { keys, updateKey, resetKeys } = useQuizKeys();
 
   const pool = useMemo(() => {
     return selectedUnit === 'all' ? allVocab : allVocab.filter((w) => w.unit === selectedUnit);
@@ -148,6 +151,20 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
       const p2Keys = { '7': 0, '8': 1, '9': 2, '0': 3 };
       if (e.key in p1Keys) submitDuelChoice('p1', p1Keys[e.key]);
       if (e.key in p2Keys) submitDuelChoice('p2', p2Keys[e.key]);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  // Keyboard shortcuts for the room challenge (same configurable keys as other quizzes)
+  useEffect(() => {
+    if (battleMode !== 'room' || !roomActive || !roomDeck[roomIdx]) return undefined;
+    const onKeyDown = (e) => {
+      const optionIndex = matchOptionKey(e, keys);
+      if (optionIndex < 0) return;
+      if (optionIndex >= roomDeck[roomIdx].options.length) return;
+      e.preventDefault();
+      handleRoomAnswer(optionIndex);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -449,6 +466,9 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
                     <button key={opt.id} className="option-btn" onClick={() => handleRoomAnswer(idx)}>
                       <strong>{String.fromCharCode(65 + idx)}.</strong>
                       <span>{opt.meaningVi}</span>
+                      <span className="pill" style={{ marginLeft: 'auto', fontSize: '0.68rem' }}>
+                        {formatKeyLabel(keys[idx])}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -534,6 +554,19 @@ export default function VocabBattle({ allVocab, selectedUnit, playerName }) {
             )}
           </div>
         </div>
+      )}
+
+      {battleMode === 'room' && (
+        <QuizShortcutGuide
+          keys={keys}
+          onChangeKey={updateKey}
+          onResetKeys={resetKeys}
+          storageKey="connectivity3_battle_guide_hidden"
+          extraNotes={[
+            'Phòng đấu: bấm phím tương ứng để chọn đáp án cho câu hiện tại, hệ thống tự sang câu kế tiếp.',
+            'Đấu 1v1 cùng máy: Người chơi 1 dùng 1-2-3-4, Người chơi 2 dùng 7-8-9-0 (cố định để hai người không trùng phím).'
+          ]}
+        />
       )}
     </div>
   );

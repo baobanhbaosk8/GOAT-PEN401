@@ -4,7 +4,7 @@ import { GRAMMAR_QUESTIONS } from '../data/grammar';
 import { VOCABULARY_ITEMS } from '../data/vocabulary';
 import { READING_PASSAGES } from '../data/reading';
 import { MOCK_VOCAB_CONTEXTS, MOCK_VOCAB_DISTRACTORS } from '../data/mockVocabularyContexts';
-import { useQuizKeys, matchOptionKey } from '../utils/quizKeys';
+import { useQuizKeys, matchOptionKey, matchNavKey } from '../utils/quizKeys';
 import QuizShortcutGuide from './QuizShortcutGuide';
 
 const GENERIC_VOCAB_CONTEXT = /in unit\s+\d+|key term related to|understanding what is|people often .+ as part of|people choose to .+ when dealing with|these .+ are especially relevant|many people choose to|before making big changes|many students .+ topics related to/i;
@@ -317,7 +317,7 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
   });
   const [questionDraft, setQuestionDraft] = useState({ unit: '1', question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
   const [bankMessage, setBankMessage] = useState('');
-  const { keys, updateKey, resetKeys } = useQuizKeys();
+  const { keys, updateKey, resetKeys, navKeys, updateNavKey } = useQuizKeys();
 
   useEffect(() => {
     if (!started || submitted) return;
@@ -375,6 +375,12 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
   useEffect(() => {
     if (!started || submitted) return undefined;
     const handleKeyDown = (event) => {
+      const nav = matchNavKey(event, navKeys);
+      if (nav) {
+        event.preventDefault();
+        goToQuestion(activeQuestionIndex + (nav === 'next' ? 1 : -1));
+        return;
+      }
       const optionIndex = matchOptionKey(event, keys);
       if (optionIndex < 0) return;
       const q = exam.allQuestions[activeQuestionIndex];
@@ -863,10 +869,12 @@ export default function MockTest({ progress, allVocab = VOCABULARY_ITEMS, onSave
         keys={keys}
         onChangeKey={updateKey}
         onResetKeys={resetKeys}
+        navKeys={navKeys}
+        onChangeNavKey={updateNavKey}
         storageKey="connectivity3_mock_guide_hidden"
         extraNotes={[
           'Trong đề thi thử tất cả câu đều là trắc nghiệm: chọn đáp án và tự chuyển sang câu chưa làm tiếp theo.',
-          'Nhấn Enter hoặc dùng nút Previous / Next để di chuyển giữa các câu.'
+          'Nhấn phím câu trước / câu sau hoặc dùng nút Previous / Next để di chuyển giữa các câu.'
         ]}
       />
     </div>

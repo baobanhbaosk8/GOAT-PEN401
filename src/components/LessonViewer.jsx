@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,6 +10,8 @@ import {
   XCircle
 } from 'lucide-react';
 import { gradeAnswer } from '../utils/grammarEngine';
+import { useQuizKeys, matchOptionKey, matchNavKey, formatKeyLabel } from '../utils/quizKeys';
+import QuizShortcutGuide from './QuizShortcutGuide';
 
 const TYPE_LABEL = {
   mcq: 'Trắc nghiệm',
@@ -28,6 +30,8 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
   const [answers, setAnswers] = useState({});
   const [drafts, setDrafts] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const { keys, updateKey, resetKeys, navKeys, updateNavKey } = useQuizKeys();
 
   const total = topic.exercises.length;
   const answered = Object.keys(answers).length;
@@ -50,10 +54,60 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
     setAnswers((prev) => (prev[ex.id] !== undefined ? prev : { ...prev, [ex.id]: value }));
   };
 
+  const isChoiceExercise = (ex) => ex.type === 'mcq' || ex.type === 'completion' || ex.type === 'error';
+
+  const answerChoice = (ex, idx, exIndex) => {
+    if ((answers[ex.id] !== undefined) || !isChoiceExercise(ex)) return;
+    const nextAnswers = { ...answers, [ex.id]: idx };
+    setAnswers(nextAnswers);
+    const list = topic.exercises;
+    let nextIndex = exIndex;
+    for (let i = exIndex + 1; i < list.length; i += 1) {
+      if (nextAnswers[list[i].id] === undefined) { nextIndex = i; break; }
+    }
+    if (nextIndex === exIndex) {
+      for (let i = 0; i < exIndex; i += 1) {
+        if (nextAnswers[list[i].id] === undefined) { nextIndex = i; break; }
+      }
+    }
+    setActiveIndex(nextIndex);
+    if (nextIndex !== exIndex) {
+      document.getElementById(`lesson-question-${list[nextIndex].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  useEffect(() => {
+    if (tab !== 'practice' || submitted) return undefined;
+    const moveTo = (index) => {
+      const list = topic.exercises;
+      const bounded = Math.max(0, Math.min(list.length - 1, index));
+      setActiveIndex(bounded);
+      document.getElementById(`lesson-question-${list[bounded].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    const handleKeyDown = (event) => {
+      const nav = matchNavKey(event, navKeys);
+      if (nav) {
+        event.preventDefault();
+        moveTo(activeIndex + (nav === 'next' ? 1 : -1));
+        return;
+      }
+      const optionIndex = matchOptionKey(event, keys);
+      if (optionIndex < 0) return;
+      const ex = topic.exercises[activeIndex];
+      if (!ex || answers[ex.id] !== undefined || !isChoiceExercise(ex)) return;
+      if (!Array.isArray(ex.options) || optionIndex >= ex.options.length) return;
+      event.preventDefault();
+      answerChoice(ex, optionIndex, activeIndex);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
   const reset = () => {
     setAnswers({});
     setDrafts({});
     setSubmitted(false);
+    setActiveIndex(0);
   };
 
   const submit = () => {
@@ -294,11 +348,22 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                 const isAnswered = answeredQ !== undefined;
                 const isCorrect = isAnswered && gradeAnswer(ex, answeredQ);
                 return (
-                  <div key={ex.id} className="card" style={{ background: 'var(--surface)' }}>
+                  <div
+                    key={ex.id}
+                    id={`lesson-question-${ex.id}`}
+                    onClick={() => { if (!isAnswered) setActiveIndex(i); }}
+                    className="card"
+                    style={{
+                      background: 'var(--surface)',
+                      borderColor: !isAnswered && activeIndex === i ? 'var(--primary)' : undefined,
+                      boxShadow: !isAnswered && activeIndex === i ? '0 0 0 2px var(--primary-soft)' : undefined
+                    }}
+                  >
                     <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
                       <div className="row">
                         <span className="pill pill-primary">Câu {i + 1}</span>
                         <span className="pill">{TYPE_LABEL[ex.type] || ex.type}</span>
+                        {!isAnswered && activeIndex === i && isChoiceExercise(ex) && <span className="pill pill-success">Đang chọn</span>}
                       </div>
                       {isAnswered && (
                         <span style={{ color: isCorrect ? 'var(--success)' : 'var(--danger)', fontWeight: 700, fontSize: '0.82rem' }}>
@@ -322,10 +387,16 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                               key={idx}
                               className={cls}
                               disabled={isAnswered}
-                              onClick={() => setAnswer(ex, idx)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                answerChoice(ex, idx, i);
+                              }}
                             >
                               <strong>{String.fromCharCode(65 + idx)}.</strong>
                               <span>{opt}</span>
+                              <span className="pill" style={{ marginLeft: 'auto', fontSize: '0.68rem' }}>
+                                {formatKeyLabel(keys[idx])}
+                              </span>
                             </button>
                           );
                         })}
@@ -391,7 +462,7 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                 <span className="muted" style={{ fontSize: '0.85rem' }}>
                   {answered === total
                     ? 'Bạn đã trả lời tất cả các câu. Có thể nộp bài để xem kết quả.'
-                    : `Còn ${total - answered} câu chưa trả lời.`}
+                    : `Còn ${total - answered} câu chưa trả lời. Phím tắt: ${keys.map((k, i) => `${(k || '?').toUpperCase()}=${String.fromCharCode(65 + i)}`).join(' · ')}`}
                 </span>
                 <div className="row">
                   <button className="btn" onClick={reset}>
@@ -406,6 +477,19 @@ export default function LessonViewer({ topic, onClose, onFinish }) {
                   </button>
                 </div>
               </div>
+
+              <QuizShortcutGuide
+                keys={keys}
+                onChangeKey={updateKey}
+                onResetKeys={resetKeys}
+                navKeys={navKeys}
+                onChangeNavKey={updateNavKey}
+                storageKey="connectivity3_lesson_guide_hidden"
+                extraNotes={[
+                  'Bấm phím để chọn đáp án cho câu đang chọn (câu có viền sáng), sau đó hệ thống chuyển sang câu chưa làm tiếp theo.',
+                  `Dùng ${formatKeyLabel(navKeys.prev)} / ${formatKeyLabel(navKeys.next)} để chuyển câu trước / câu sau. Câu điền từ / chuyển câu: gõ nội dung rồi nhấn Enter hoặc bấm Kiểm tra.`
+                ]}
+              />
             </>
           )}
         </div>
