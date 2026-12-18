@@ -116,6 +116,7 @@ export default function VocabTyping({
   const [showSettings, setShowSettings] = useState(false);
   const [skipKnown, setSkipKnown] = useState(false);
   const [includeExpressions, setIncludeExpressions] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
   const [stats, setStats] = useState({ correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
   const inputRef = useRef(null);
 
@@ -169,7 +170,11 @@ export default function VocabTyping({
 
   const submit = (event) => {
     event?.preventDefault();
-    if (!current || result === 'correct') return;
+    if (!current) return;
+    if (result) {
+      next();
+      return;
+    }
     if (!input.trim()) {
       inputRef.current?.focus();
       return;
@@ -204,6 +209,25 @@ export default function VocabTyping({
     setShowHint(false);
     setTimeout(() => inputRef.current?.focus(), 30);
   };
+
+  useEffect(() => {
+    if (!autoSpeak || finished || !current?.word) return;
+    speakEnglish(current.word);
+  }, [autoSpeak, finished, cursor, current?.word, direction]);
+
+  useEffect(() => {
+    if (finished || !current || !result) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Enter' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      next();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, finished, cursor, total]);
 
   const skip = () => {
     if (!current) return;
@@ -390,6 +414,14 @@ export default function VocabTyping({
               />
               Gồm cả mẫu câu giao tiếp (mặc định ẩn)
             </label>
+            <label className="row" style={{ gap: '0.5rem', cursor: 'pointer', fontSize: '0.9rem' }}>
+              <input
+                type="checkbox"
+                checked={autoSpeak}
+                onChange={(e) => setAutoSpeak(e.target.checked)}
+              />
+              Tự động đọc khi từ mới xuất hiện
+            </label>
             <span className="muted" style={{ fontSize: '0.82rem' }}>
               {direction === 'vi-en'
                 ? 'Bạn gõ từ tiếng Anh, không phân biệt hoa thường, chấp nhận lỗi gõ nhỏ.'
@@ -460,8 +492,8 @@ export default function VocabTyping({
                   “{current.example}”
                 </div>
               )}
-              <button type="button" className="btn btn-primary" style={{ marginTop: '0.6rem' }} onClick={next}>
-                Tiếp <ArrowRight size={15} />
+              <button type="button" className="btn btn-primary" style={{ marginTop: '0.6rem' }} onClick={next} title="Nhấn Enter để qua từ tiếp theo">
+                Tiếp (Enter) <ArrowRight size={15} />
               </button>
             </div>
           )}
@@ -485,8 +517,8 @@ export default function VocabTyping({
                   “{current.example}”
                 </div>
               )}
-              <button type="button" className="btn btn-primary" style={{ marginTop: '0.6rem' }} onClick={next}>
-                Tiếp <ArrowRight size={15} />
+              <button type="button" className="btn btn-primary" style={{ marginTop: '0.6rem' }} onClick={next} title="Nhấn Enter để qua từ tiếp theo">
+                Tiếp (Enter) <ArrowRight size={15} />
               </button>
             </div>
           )}

@@ -741,7 +741,7 @@ export default function VocabLab({
               </div>
             ) : (
               sprintItem && (
-                <div style={{ maxWidth: '580px', margin: '0 auto' }}>
+                <div style={{ maxWidth: '760px', margin: '0 auto' }}>
                   <span className="pill">Unit {sprintItem.unit} • {sprintItem.pos}</span>
                   <h2 style={{ fontSize: '2rem', margin: '0.5rem 0' }}>{sprintItem.word}</h2>
                   <p className="muted" style={{ fontSize: '0.88rem', marginBottom: '1rem' }}>
@@ -752,13 +752,15 @@ export default function VocabLab({
                       <button
                         key={opt.id}
                         className="option-btn"
-                        style={{ justifyContent: 'center', textAlign: 'center', fontWeight: 600, position: 'relative' }}
+                        style={{ fontWeight: 600, alignItems: 'center' }}
                         onClick={() => handleSprintAnswer(opt)}
                       >
-                        <span className="pill" style={{ position: 'absolute', left: '0.55rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.68rem' }}>
+                        <span className="pill" style={{ fontSize: '0.68rem', flexShrink: 0 }}>
                           {formatKeyLabel(keys[optIdx])}
                         </span>
-                        {opt.meaningVi}
+                        <span style={{ flex: 1, textAlign: 'center', minWidth: 0, overflowWrap: 'anywhere' }}>
+                          {opt.meaningVi}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -805,7 +807,9 @@ export default function VocabLab({
               <span className="pill pill-primary">
                 Câu {safeClozeIdx + 1} / {filteredWords.length} (Unit {clozeWord.unit})
               </span>
-              <span className="pill">Gợi ý nghĩa: {clozeWord.meaningVi} ({clozeWord.pos})</span>
+              <span className="pill" style={{ whiteSpace: 'normal', textAlign: 'left' }}>
+                Gợi ý nghĩa: {clozeWord.meaningVi} ({clozeWord.pos})
+              </span>
             </div>
 
             <div className="card" style={{ background: 'var(--surface-alt)' }}>
